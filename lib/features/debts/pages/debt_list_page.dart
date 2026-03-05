@@ -336,10 +336,17 @@ class _DebtTile extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              formatRupiah(item.amount),
+              formatRupiah(item.monthlyCost),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Cicilan ${item.installmentNumber}/${item.tenorMonths} • Pinjam ${formatDate(item.loanDate)}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 4),
             Text(

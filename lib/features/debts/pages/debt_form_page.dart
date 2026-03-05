@@ -23,10 +23,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _debtorController;
-  late final TextEditingController _amountController;
+  late final TextEditingController _monthlyCostController;
+  late final TextEditingController _tenorController;
   late final TextEditingController _noteController;
 
-  DateTime? _dueDate;
+  DateTime? _loanDate;
   String? _platform;
 
   bool get _isEdit => widget.initial != null;
@@ -37,27 +38,31 @@ class _DebtFormPageState extends State<DebtFormPage> {
     _debtorController = TextEditingController(
       text: widget.initial?.debtorName ?? '',
     );
-    _amountController = TextEditingController(
+    _monthlyCostController = TextEditingController(
       text: widget.initial == null
           ? ''
-          : widget.initial!.amount.toStringAsFixed(0),
+          : widget.initial!.monthlyCost.toStringAsFixed(0),
+    );
+    _tenorController = TextEditingController(
+      text: widget.initial == null ? '1' : '${widget.initial!.tenorMonths}',
     );
     _noteController = TextEditingController(text: widget.initial?.note ?? '');
-    _dueDate = widget.initial?.dueDate;
+    _loanDate = widget.initial?.loanDate;
     _platform = widget.initial?.platform ?? _platformOptions.first;
   }
 
   @override
   void dispose() {
     _debtorController.dispose();
-    _amountController.dispose();
+    _monthlyCostController.dispose();
+    _tenorController.dispose();
     _noteController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickLoanDate() async {
     final now = DateTime.now();
-    final initialDate = _dueDate ?? now.add(const Duration(days: 1));
+    final initialDate = _loanDate ?? now;
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
@@ -68,7 +73,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
     setState(() {
-      _dueDate = DateTime(picked.year, picked.month, picked.day, 9);
+      _loanDate = DateTime(picked.year, picked.month, picked.day, 9);
     });
   }
 
@@ -76,17 +81,27 @@ class _DebtFormPageState extends State<DebtFormPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    if (_dueDate == null) {
+    if (_loanDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih tanggal jatuh tempo dulu ya.')),
+        const SnackBar(content: Text('Pilih tanggal pinjam dulu ya.')),
       );
       return;
     }
 
-    final parsed = double.tryParse(_amountController.text.replaceAll(',', '.'));
-    if (parsed == null || parsed <= 0) {
+    final monthlyCost = double.tryParse(
+      _monthlyCostController.text.replaceAll(',', '.'),
+    );
+    if (monthlyCost == null || monthlyCost <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nominal hutang tidak valid.')),
+        const SnackBar(content: Text('Biaya per bulan tidak valid.')),
+      );
+      return;
+    }
+
+    final tenor = int.tryParse(_tenorController.text);
+    if (tenor == null || tenor <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tenor harus lebih dari 0 bulan.')),
       );
       return;
     }
@@ -95,8 +110,12 @@ class _DebtFormPageState extends State<DebtFormPage> {
       id: widget.initial?.id ?? '',
       platform: _platform!,
       debtorName: _debtorController.text.trim(),
-      amount: parsed,
-      dueDate: _dueDate!,
+      amount: monthlyCost,
+      loanDate: _loanDate!,
+      tenorMonths: tenor,
+      installmentNumber: widget.initial?.installmentNumber ?? 1,
+      monthlyCost: monthlyCost,
+      dueDate: _loanDate!,
       createdAt: widget.initial?.createdAt ?? DateTime.now(),
       note: _noteController.text.trim().isEmpty
           ? null
@@ -140,15 +159,15 @@ class _DebtFormPageState extends State<DebtFormPage> {
                   children: [
                     Text(
                       _isEdit
-                          ? 'Perbarui detail pengingat'
-                          : 'Isi detail pengingat baru',
+                          ? 'Perbarui detail pengingat cicilan'
+                          : 'Isi detail pinjaman baru',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Data ini dipakai untuk reminder sebelum jatuh tempo.',
+                      'Sistem akan membuat pencatatan otomatis sesuai tenor bulanan.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -182,7 +201,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                       controller: _debtorController,
                       decoration: const InputDecoration(
                         labelText: 'Nama/keterangan tagihan',
-                        hintText: 'Contoh: Cicilan Maret',
+                        hintText: 'Contoh: Cicilan Laptop',
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -193,31 +212,50 @@ class _DebtFormPageState extends State<DebtFormPage> {
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
-                      controller: _amountController,
+                      controller: _monthlyCostController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Nominal',
-                        hintText: 'Contoh: 250000',
+                        labelText: 'Biaya per bulan',
+                        hintText: 'Contoh: 350000',
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Nominal wajib diisi';
+                          return 'Biaya per bulan wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _tenorController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Tenor (bulan)',
+                        hintText: 'Contoh: 6',
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Tenor wajib diisi';
+                        }
+                        final parsedTenor = int.tryParse(value);
+                        if (parsedTenor == null || parsedTenor <= 0) {
+                          return 'Tenor tidak valid';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 12),
                     InkWell(
-                      onTap: _pickDate,
+                      onTap: _pickLoanDate,
                       borderRadius: BorderRadius.circular(8),
                       child: InputDecorator(
                         decoration: const InputDecoration(
-                          labelText: 'Jatuh tempo',
+                          labelText: 'Tanggal pinjam',
                         ),
                         child: Text(
-                          _dueDate == null
+                          _loanDate == null
                               ? 'Pilih tanggal'
-                              : '${_dueDate!.day.toString().padLeft(2, '0')}/${_dueDate!.month.toString().padLeft(2, '0')}/${_dueDate!.year}',
+                              : '${_loanDate!.day.toString().padLeft(2, '0')}/${_loanDate!.month.toString().padLeft(2, '0')}/${_loanDate!.year}',
                         ),
                       ),
                     ),
@@ -228,7 +266,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Catatan (opsional)',
-                        hintText: 'Contoh: Bayar setelah gajian',
+                        hintText: 'Contoh: Setiap tanggal 10',
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -238,7 +276,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                         onPressed: _submit,
                         icon: const Icon(Icons.save_outlined),
                         label: Text(
-                          _isEdit ? 'Simpan Perubahan' : 'Simpan Reminder',
+                          _isEdit
+                              ? 'Simpan Perubahan'
+                              : 'Simpan & Buat Cicilan',
                         ),
                       ),
                     ),

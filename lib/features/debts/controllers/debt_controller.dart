@@ -49,14 +49,29 @@ class DebtController extends ChangeNotifier {
   }
 
   Future<void> addDebt(DebtItem draft) async {
-    final item = draft.copyWith(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      createdAt: DateTime.now(),
-    );
-    _debts = [..._debts, item];
+    final now = DateTime.now();
+    final baseId = now.microsecondsSinceEpoch.toString();
+    final generated = List<DebtItem>.generate(draft.tenorMonths, (index) {
+      final installment = index + 1;
+      final dueDate = _addMonthsSafe(draft.loanDate, installment);
+
+      return draft.copyWith(
+        id: '${baseId}_$installment',
+        createdAt: now,
+        installmentNumber: installment,
+        dueDate: dueDate,
+        amount: draft.monthlyCost,
+      );
+    });
+
+    _debts = [..._debts, ...generated];
     _sortDebts();
     await _persist();
-    await _notificationService.scheduleDebtReminder(item);
+
+    for (final item in generated) {
+      await _notificationService.scheduleDebtReminder(item);
+    }
+
     notifyListeners();
   }
 
@@ -96,5 +111,25 @@ class DebtController extends ChangeNotifier {
       }
       return a.dueDate.compareTo(b.dueDate);
     });
+  }
+
+  DateTime _addMonthsSafe(DateTime date, int monthsToAdd) {
+    final targetMonth = date.month + monthsToAdd;
+    final targetYear = date.year + ((targetMonth - 1) ~/ 12);
+    final normalizedMonth = ((targetMonth - 1) % 12) + 1;
+
+    final maxDay = DateTime(targetYear, normalizedMonth + 1, 0).day;
+    final day = date.day > maxDay ? maxDay : date.day;
+
+    return DateTime(
+      targetYear,
+      normalizedMonth,
+      day,
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
   }
 }
