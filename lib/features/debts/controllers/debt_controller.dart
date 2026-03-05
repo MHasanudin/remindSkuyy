@@ -100,6 +100,22 @@ class DebtController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteDebtsByIds(List<String> ids) async {
+    if (ids.isEmpty) {
+      return;
+    }
+
+    final idSet = ids.toSet();
+    _debts = _debts.where((item) => !idSet.contains(item.id)).toList();
+    await _persist();
+
+    for (final id in idSet) {
+      await _notificationService.cancelDebtReminder(id);
+    }
+
+    notifyListeners();
+  }
+
   Future<void> _persist() async {
     await _repository.saveAll(_debts);
   }
