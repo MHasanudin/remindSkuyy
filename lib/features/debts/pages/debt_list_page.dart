@@ -337,6 +337,10 @@ class _DebtPlanCard extends StatelessWidget {
     final progress = plan.installments.isEmpty
         ? 0.0
         : paidCount / plan.installments.length;
+    final displayPlatform = _displayPlatform(
+      first.platform,
+      '${first.debtorName} ${first.note ?? ''}',
+    );
 
     return Card(
       child: ExpansionTile(
@@ -344,7 +348,10 @@ class _DebtPlanCard extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         title: Row(
           children: [
-            _PlatformLogo(platform: first.platform),
+            _PlatformLogo(
+              platform: first.platform,
+              hintText: '${first.debtorName} ${first.note ?? ''}',
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -364,7 +371,7 @@ class _DebtPlanCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _Pill(text: first.platform),
+                _Pill(text: displayPlatform),
                 _Pill(text: '${first.tenorMonths} bulan'),
                 _Pill(text: formatRupiah(first.monthlyCost)),
               ],
@@ -548,13 +555,15 @@ class _Pill extends StatelessWidget {
 }
 
 class _PlatformLogo extends StatelessWidget {
-  const _PlatformLogo({required this.platform});
+  const _PlatformLogo({required this.platform, this.hintText});
 
   final String platform;
+  final String? hintText;
 
   @override
   Widget build(BuildContext context) {
-    final logoAsset = _platformLogoAsset(platform);
+    final resolvedPlatform = _displayPlatform(platform, hintText ?? '');
+    final logoAsset = _platformLogoAsset(resolvedPlatform);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
@@ -565,40 +574,83 @@ class _PlatformLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       clipBehavior: Clip.antiAlias,
-      child: logoAsset == null
-          ? Icon(
-              _platformFallbackIcon(platform),
-              size: 18,
-              color: colorScheme.onSurfaceVariant,
-            )
-          : Image.asset(
-              logoAsset,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Icon(
-                _platformFallbackIcon(platform),
-                size: 18,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
+      child: Image.asset(
+        logoAsset,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Image.asset(
+          'assets/logo/logo.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Icon(
+            _platformFallbackIcon(platform),
+            size: 18,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 }
 
-String? _platformLogoAsset(String platform) {
-  final p = platform.toLowerCase();
-  if (p.contains('shopee')) {
-    return 'assets/images/platforms/shopee.png';
+String _displayPlatform(String rawPlatform, String hintText) {
+  final raw = rawPlatform.trim();
+  if (raw.isNotEmpty && raw.toLowerCase() != 'lainnya') {
+    return raw;
   }
-  if (p.contains('gopay') || p.contains('gojek')) {
-    return 'assets/images/platforms/gopay.png';
+
+  final guessed = _guessPlatformFromText(hintText);
+  return guessed ?? 'Lainnya';
+}
+
+String? _guessPlatformFromText(String text) {
+  final normalized = text.toLowerCase().replaceAll(' ', '');
+  if (normalized.contains('shoppee') || normalized.contains('shopee')) {
+    if (normalized.contains('pinjam')) {
+      return 'Shopee Pinjam';
+    }
+    return 'Shopee PayLater';
   }
-  if (p.contains('kredivo')) {
-    return 'assets/images/platforms/kredivo.png';
+  if (normalized.contains('gopay') || normalized.contains('gojek')) {
+    if (normalized.contains('pinjam')) {
+      return 'GoPay Pinjam';
+    }
+    return 'GoPay Later';
   }
-  if (p.contains('akulaku')) {
-    return 'assets/images/platforms/akulaku.png';
+  if (normalized.contains('seabank') || normalized.contains('sea')) {
+    return 'SeaBank';
+  }
+  if (normalized.contains('kredivo')) {
+    return 'Kredivo';
+  }
+  if (normalized.contains('akulaku')) {
+    return 'Akulaku';
   }
   return null;
+}
+
+String _platformLogoAsset(String platform) {
+  final p = platform.toLowerCase().replaceAll(' ', '');
+  if (p.contains('shoppee') || p.contains('shopee')) {
+    if (p.contains('pinjam')) {
+      return 'assets/logo/shoppeepinjam.jpg';
+    }
+    if (p.contains('paylater') || p.contains('later')) {
+      return 'assets/logo/shoppeelater.jpg';
+    }
+    return 'assets/logo/shoppeelater.jpg';
+  }
+  if (p.contains('gopay') || p.contains('gojek')) {
+    if (p.contains('pinjam')) {
+      return 'assets/logo/gopaypinjam.png';
+    }
+    if (p.contains('later')) {
+      return 'assets/logo/gopaylater.png';
+    }
+    return 'assets/logo/gopaylater.png';
+  }
+  if (p.contains('sea') || p.contains('seabank')) {
+    return 'assets/logo/seabank.jpeg';
+  }
+  return 'assets/logo/logo.png';
 }
 
 IconData _platformFallbackIcon(String platform) {
