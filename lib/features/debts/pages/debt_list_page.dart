@@ -55,6 +55,18 @@ class DebtListPage extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final screenWidth = MediaQuery.sizeOf(context).width;
+        final horizontalPadding = screenWidth >= 1100
+            ? 24.0
+            : screenWidth >= 700
+            ? 20.0
+            : 12.0;
+        final contentMaxWidth = screenWidth >= 1280
+            ? 1000.0
+            : screenWidth >= 900
+            ? 860.0
+            : double.infinity;
+
         return Scaffold(
           appBar: AppBar(
             title: Row(
@@ -69,7 +81,9 @@ class DebtListPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Text('RemindSkuyy'),
+                const Expanded(
+                  child: Text('RemindSkuyy', overflow: TextOverflow.ellipsis),
+                ),
               ],
             ),
           ),
@@ -78,34 +92,56 @@ class DebtListPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Tambah Reminder'),
           ),
-          body: controller.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    _SummaryCard(controller: controller),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: controller.debts.isEmpty
-                          ? const _EmptyState()
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                              itemBuilder: (_, index) {
-                                final item = controller.debts[index];
-                                return _DebtTile(
-                                  item: item,
-                                  onEdit: () => _openForm(context, item: item),
-                                  onDelete: () => _confirmDelete(context, item),
-                                  onTogglePaid: (value) =>
-                                      controller.togglePaid(item.id, value),
-                                );
-                              },
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 8),
-                              itemCount: controller.debts.length,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                child: controller.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : Column(
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              10,
+                              horizontalPadding,
+                              0,
                             ),
-                    ),
-                  ],
-                ),
+                            child: _SummaryCard(controller: controller),
+                          ),
+                          const SizedBox(height: 8),
+                          Expanded(
+                            child: controller.debts.isEmpty
+                                ? const _EmptyState()
+                                : ListView.separated(
+                                    padding: EdgeInsets.fromLTRB(
+                                      horizontalPadding,
+                                      0,
+                                      horizontalPadding,
+                                      96,
+                                    ),
+                                    itemBuilder: (_, index) {
+                                      final item = controller.debts[index];
+                                      return _DebtTile(
+                                        item: item,
+                                        onEdit: () =>
+                                            _openForm(context, item: item),
+                                        onDelete: () =>
+                                            _confirmDelete(context, item),
+                                        onTogglePaid: (value) => controller
+                                            .togglePaid(item.id, value),
+                                      );
+                                    },
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(height: 10),
+                                    itemCount: controller.debts.length,
+                                  ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -123,37 +159,48 @@ class _SummaryCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Card(
-      margin: const EdgeInsets.all(12),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Ringkasan',
-              style: textTheme.titleMedium?.copyWith(
+              style: textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryItem(
-                    label: 'Belum Lunas',
-                    value: '${controller.unpaidCount}',
-                    color: colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryItem(
-                    label: 'Jatuh Tempo ≤ 3 Hari',
-                    value: '${controller.dueSoonCount}',
-                    color: colorScheme.error,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 520;
+                final itemWidth = isCompact
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 12) / 2;
+
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    SizedBox(
+                      width: itemWidth,
+                      child: _SummaryItem(
+                        label: 'Belum Lunas',
+                        value: '${controller.unpaidCount}',
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    SizedBox(
+                      width: itemWidth,
+                      child: _SummaryItem(
+                        label: 'Jatuh Tempo ≤ 3 Hari',
+                        value: '${controller.dueSoonCount}',
+                        color: colorScheme.error,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -194,6 +241,7 @@ class _SummaryItem extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             color: color,
             fontWeight: FontWeight.bold,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 4),
@@ -239,7 +287,7 @@ class _DebtTile extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -286,6 +334,7 @@ class _DebtTile extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
             Text(
               formatRupiah(item.amount),
               style: Theme.of(
@@ -307,7 +356,10 @@ class _DebtTile extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Chip(
                   label: Text(statusText),
@@ -316,9 +368,16 @@ class _DebtTile extends StatelessWidget {
                   labelStyle: TextStyle(color: statusColor),
                   visualDensity: VisualDensity.compact,
                 ),
-                const Spacer(),
-                Switch(value: item.isPaid, onChanged: onTogglePaid),
-                const Text('Lunas'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Switch.adaptive(
+                      value: item.isPaid,
+                      onChanged: onTogglePaid,
+                    ),
+                    const Text('Lunas'),
+                  ],
+                ),
               ],
             ),
           ],
