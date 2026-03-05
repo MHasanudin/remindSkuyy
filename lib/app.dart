@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:remindskuyy/data/repositories/debt_repository.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
-import 'package:remindskuyy/features/debts/pages/debt_list_page.dart';
+import 'package:remindskuyy/features/navigation/pages/main_navigation_page.dart';
+import 'package:remindskuyy/features/splash/pages/splash_page.dart';
 import 'package:remindskuyy/services/notification_service.dart';
 
 class RemindSkuyyApp extends StatefulWidget {
@@ -14,6 +15,7 @@ class RemindSkuyyApp extends StatefulWidget {
 
 class _RemindSkuyyAppState extends State<RemindSkuyyApp> {
   late final DebtController _controller;
+  late final Future<void> _startupFuture;
 
   @override
   void initState() {
@@ -23,6 +25,7 @@ class _RemindSkuyyAppState extends State<RemindSkuyyApp> {
       notificationService: NotificationService(),
     );
     _controller.initialize();
+    _startupFuture = Future<void>.delayed(const Duration(milliseconds: 1400));
   }
 
   @override
@@ -104,7 +107,15 @@ class _RemindSkuyyAppState extends State<RemindSkuyyApp> {
           ),
         ),
       ),
-      home: DebtListPage(controller: _controller),
+      home: FutureBuilder<void>(
+        future: _startupFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.done) {
+            return MainNavigationPage(controller: _controller);
+          }
+          return const SplashPage();
+        },
+      ),
     );
   }
 }
