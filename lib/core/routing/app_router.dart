@@ -68,7 +68,8 @@ class AppRouter {
               path: homePath,
               builder: (context, state) => HomePage(
                 controller: controller,
-                onOpenDebts: () => context.goDebts(),
+                onOpenDebts: (queryParameters) =>
+                    context.goDebts(queryParameters: queryParameters),
               ),
             ),
             GoRoute(
@@ -124,13 +125,19 @@ class AppRouter {
 }
 
 extension AppRouterNavigation on BuildContext {
-  void goHome() => go(AppRouter.homePath);
+  void goHome() => goNamed(AppRouter.homeRouteName);
 
-  void goDebts() => go(AppRouter.debtsPath);
+  void goDebts({Map<String, dynamic>? queryParameters}) => goNamed(
+    AppRouter.debtsRouteName,
+    queryParameters: queryParameters ?? const <String, dynamic>{},
+  );
 
-  void goSettings() => go(AppRouter.settingsPath);
+  void goSettings() => goNamed(AppRouter.settingsRouteName);
 
-  void goCreateDebt() => go(AppRouter.createDebtPath);
+  void goCreateDebt() => goNamed(AppRouter.createDebtRouteName);
 
-  void goEditDebt(String debtId) => go(AppRouter.editDebtLocation(debtId));
+  void goEditDebt(String debtId) => goNamed(
+    AppRouter.editDebtRouteName,
+    pathParameters: {AppRouter.debtIdParam: debtId},
+  );
 }

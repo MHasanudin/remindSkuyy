@@ -19,6 +19,7 @@ class _RemindSkuyyAppState extends State<RemindSkuyyApp> {
 
   late final DebtController _controller;
   late final GoRouter _router;
+  late final Listenable _routerListenable;
   final ValueNotifier<int> _routerRefresh = ValueNotifier<int>(0);
   ThemeMode _themeMode = ThemeMode.system;
   bool _isReady = false;
@@ -30,12 +31,13 @@ class _RemindSkuyyAppState extends State<RemindSkuyyApp> {
       repository: DebtRepository(),
       notificationService: NotificationService(),
     );
+    _routerListenable = Listenable.merge([_routerRefresh, _controller]);
     _router = AppRouter.create(
       controller: _controller,
       themeMode: () => _themeMode,
       onThemeModeChanged: _updateThemeMode,
       isReady: () => _isReady,
-      refreshListenable: _routerRefresh,
+      refreshListenable: _routerListenable,
     );
     _initializeApp();
   }

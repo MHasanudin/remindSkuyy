@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
@@ -24,10 +27,15 @@ class DebtListPage extends StatefulWidget {
 }
 
 class _DebtListPageState extends State<DebtListPage> {
+  static const Duration _searchDebounceDuration = Duration(milliseconds: 360);
+
   late final TextEditingController _searchController;
+  Timer? _searchDebounce;
   _DebtFilter _selectedFilter = _DebtFilter.all;
   String? _selectedPlatform;
   _DebtSort _selectedSort = _DebtSort.dueDateAsc;
+  bool _isSyncingFromRoute = false;
+  String _lastRouteQuery = '';
 
   @override
   void initState() {
@@ -38,6 +46,7 @@ class _DebtListPageState extends State<DebtListPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController
       ..removeListener(_handleSearchChanged)
       ..dispose();
@@ -45,7 +54,19 @@ class _DebtListPageState extends State<DebtListPage> {
   }
 
   void _handleSearchChanged() {
+    if (_isSyncingFromRoute) {
+      return;
+    }
+
     setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(_searchDebounceDuration, _pushFiltersToRoute);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncFiltersFromRoute(GoRouterState.of(context).uri);
   }
 
   String get _searchQuery => _searchController.text.trim().toLowerCase();
@@ -213,13 +234,153 @@ class _DebtListPageState extends State<DebtListPage> {
     return options;
   }
 
+  void _syncFiltersFromRoute(Uri uri) {
+    _searchDebounce?.cancel();
+    final routeQuery = uri.query;
+    if (_lastRouteQuery == routeQuery) {
+      return;
+    }
+
+    _lastRouteQuery = routeQuery;
+    final nextSearch = uri.queryParameters['q'] ?? '';
+    final nextPlatform = uri.queryParameters['platform'];
+    final nextFilter = _filterFromName(uri.queryParameters['filter']);
+    final nextSort = _sortFromName(uri.queryParameters['sort']);
+
+    final shouldUpdate =
+        _searchController.text != nextSearch ||
+        _selectedPlatform != nextPlatform ||
+        _selectedFilter != nextFilter ||
+        _selectedSort != nextSort;
+
+    if (!shouldUpdate) {
+      return;
+    }
+
+    _isSyncingFromRoute = true;
+    _searchController.value = _searchController.value.copyWith(
+      text: nextSearch,
+      selection: TextSelection.collapsed(offset: nextSearch.length),
+      composing: TextRange.empty,
+    );
+    setState(() {
+      _selectedPlatform = nextPlatform;
+      _selectedFilter = nextFilter;
+      _selectedSort = nextSort;
+    });
+    _isSyncingFromRoute = false;
+  }
+
+  Map<String, String> _currentQueryParameters() {
+    final query = <String, String>{};
+    final search = _searchController.text.trim();
+
+    if (search.isNotEmpty) {
+      query['q'] = search;
+    }
+    if (_selectedPlatform != null && _selectedPlatform!.isNotEmpty) {
+      query['platform'] = _selectedPlatform!;
+    }
+    if (_selectedFilter != _DebtFilter.all) {
+      query['filter'] = _selectedFilter.name;
+    }
+    if (_selectedSort != _DebtSort.dueDateAsc) {
+      query['sort'] = _selectedSort.name;
+    }
+
+    return query;
+  }
+
+  void _pushFiltersToRoute() {
+    _searchDebounce?.cancel();
+    if (_isSyncingFromRoute) {
+      return;
+    }
+
+    final currentQuery = GoRouterState.of(context).uri.queryParameters;
+    final nextQuery = _currentQueryParameters();
+    if (_sameQueryParameters(currentQuery, nextQuery)) {
+      return;
+    }
+
+    _lastRouteQuery = Uri(queryParameters: nextQuery).query;
+    context.goDebts(queryParameters: nextQuery.isEmpty ? null : nextQuery);
+  }
+
+  bool _sameQueryParameters(
+    Map<String, String> current,
+    Map<String, String> next,
+  ) {
+    if (current.length != next.length) {
+      return false;
+    }
+
+    for (final entry in current.entries) {
+      if (next[entry.key] != entry.value) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  void _setSort(_DebtSort value) {
+    _searchDebounce?.cancel();
+    if (_selectedSort == value) {
+      return;
+    }
+
+    setState(() {
+      _selectedSort = value;
+    });
+    _pushFiltersToRoute();
+  }
+
+  void _setPlatform(String? value) {
+    _searchDebounce?.cancel();
+    if (_selectedPlatform == value) {
+      return;
+    }
+
+    setState(() {
+      _selectedPlatform = value;
+    });
+    _pushFiltersToRoute();
+  }
+
+  void _setFilter(_DebtFilter value) {
+    _searchDebounce?.cancel();
+    if (_selectedFilter == value) {
+      return;
+    }
+
+    setState(() {
+      _selectedFilter = value;
+    });
+    _pushFiltersToRoute();
+  }
+
+  void _clearSearch() {
+    if (_searchController.text.isEmpty) {
+      return;
+    }
+
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    _pushFiltersToRoute();
+  }
+
   void _resetAdvancedFilters() {
+    _searchDebounce?.cancel();
+    _isSyncingFromRoute = true;
+    _searchController.clear();
+    _isSyncingFromRoute = false;
     setState(() {
       _selectedPlatform = null;
       _selectedSort = _DebtSort.dueDateAsc;
       _selectedFilter = _DebtFilter.all;
     });
-    _searchController.clear();
+    _pushFiltersToRoute();
   }
 
   @override
@@ -389,9 +550,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                                     if (value == null) {
                                                       return;
                                                     }
-                                                    setState(() {
-                                                      _selectedSort = value;
-                                                    });
+                                                    _setSort(value);
                                                   },
                                                 ),
                                           ),
@@ -429,9 +588,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                                   selected:
                                                       _selectedPlatform == null,
                                                   onSelected: (_) {
-                                                    setState(() {
-                                                      _selectedPlatform = null;
-                                                    });
+                                                    _setPlatform(null);
                                                   },
                                                 ),
                                               ),
@@ -448,10 +605,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                                         _selectedPlatform ==
                                                         platform,
                                                     onSelected: (_) {
-                                                      setState(() {
-                                                        _selectedPlatform =
-                                                            platform;
-                                                      });
+                                                      _setPlatform(platform);
                                                     },
                                                   ),
                                                 ),
@@ -473,9 +627,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                               selected:
                                                   _selectedFilter == filter,
                                               onSelected: (_) {
-                                                setState(() {
-                                                  _selectedFilter = filter;
-                                                });
+                                                _setFilter(filter);
                                               },
                                             ),
                                         ],
@@ -503,9 +655,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                   resultCount: filteredPlans.length,
                                   hasAdvancedFilters: hasAdvancedFilters,
                                   onFilterSelected: (filter) {
-                                    setState(() {
-                                      _selectedFilter = filter;
-                                    });
+                                    _setFilter(filter);
                                   },
                                   onReset: _resetAdvancedFilters,
                                 ),
@@ -570,7 +720,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                       'empty_${_selectedFilter.name}_${_searchController.text}',
                                     ),
                                     hasSearch: hasSearch,
-                                    onClearSearch: _searchController.clear,
+                                    onClearSearch: _clearSearch,
                                   ),
                                 ),
                               )
@@ -626,6 +776,20 @@ String _filterLabel(_DebtFilter filter) {
     _DebtFilter.overdue => 'Terlambat',
     _DebtFilter.paid => 'Lunas',
   };
+}
+
+_DebtFilter _filterFromName(String? value) {
+  return _DebtFilter.values.firstWhere(
+    (filter) => filter.name == value,
+    orElse: () => _DebtFilter.all,
+  );
+}
+
+_DebtSort _sortFromName(String? value) {
+  return _DebtSort.values.firstWhere(
+    (sort) => sort.name == value,
+    orElse: () => _DebtSort.dueDateAsc,
+  );
 }
 
 class _SummaryCard extends StatelessWidget {

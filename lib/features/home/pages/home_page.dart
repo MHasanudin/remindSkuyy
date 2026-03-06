@@ -11,7 +11,7 @@ class HomePage extends StatelessWidget {
   });
 
   final DebtController controller;
-  final VoidCallback onOpenDebts;
+  final ValueChanged<Map<String, dynamic>?> onOpenDebts;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +129,7 @@ class HomePage extends StatelessWidget {
                         ),
                         const SizedBox(height: 20),
                         FilledButton.tonalIcon(
-                          onPressed: onOpenDebts,
+                          onPressed: () => onOpenDebts(null),
                           style: FilledButton.styleFrom(
                             backgroundColor: colorScheme.onPrimary.withValues(
                               alpha: 0.14,
@@ -160,6 +160,10 @@ class HomePage extends StatelessWidget {
                         value: formatRupiah(outstandingAmount),
                         icon: Icons.account_balance_wallet_outlined,
                         accent: colorScheme.secondary,
+                        onTap: () => onOpenDebts(const {
+                          'filter': 'active',
+                          'sort': 'monthlyCostDesc',
+                        }),
                       ),
                     ),
                     _RevealOnBuild(
@@ -169,6 +173,10 @@ class HomePage extends StatelessWidget {
                         value: '${controller.dueSoonCount} item',
                         icon: Icons.timer_outlined,
                         accent: colorScheme.tertiary,
+                        onTap: () => onOpenDebts(const {
+                          'filter': 'dueSoon',
+                          'sort': 'dueDateAsc',
+                        }),
                       ),
                     ),
                     _RevealOnBuild(
@@ -178,6 +186,7 @@ class HomePage extends StatelessWidget {
                         value: '${(completionRate * 100).toStringAsFixed(0)}%',
                         icon: Icons.trending_up_rounded,
                         accent: colorScheme.primary,
+                        onTap: () => onOpenDebts(const {'filter': 'paid'}),
                       ),
                     ),
                   ],
@@ -394,12 +403,14 @@ class _InsightCard extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.accent,
+    this.onTap,
   });
 
   final String title;
   final String value;
   final IconData icon;
   final Color accent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -413,30 +424,43 @@ class _InsightCard extends StatelessWidget {
     return SizedBox(
       width: itemWidth,
       child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: accent),
                 ),
-                child: Icon(icon, color: accent),
-              ),
-              const SizedBox(height: 18),
-              Text(value, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                const SizedBox(height: 18),
+                Text(value, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+                if (onTap != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Lihat detail',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(color: accent),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -725,7 +749,7 @@ class _TrendBar extends StatelessWidget {
 class _GettingStartedCard extends StatelessWidget {
   const _GettingStartedCard({required this.onOpenDebts});
 
-  final VoidCallback onOpenDebts;
+  final ValueChanged<Map<String, dynamic>?> onOpenDebts;
 
   @override
   Widget build(BuildContext context) {
@@ -781,7 +805,7 @@ class _GettingStartedCard extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: onOpenDebts,
+              onPressed: () => onOpenDebts(null),
               icon: const Icon(Icons.add_circle_outline_rounded),
               label: const Text('Tambah data sekarang'),
             ),
