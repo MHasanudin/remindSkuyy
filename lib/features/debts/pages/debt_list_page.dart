@@ -111,6 +111,8 @@ class DebtListPage extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final colorScheme = Theme.of(context).colorScheme;
+        final textTheme = Theme.of(context).textTheme;
         final screenWidth = MediaQuery.sizeOf(context).width;
         final horizontalPadding = screenWidth >= 1100
             ? 24.0
@@ -126,27 +128,43 @@ class DebtListPage extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.asset(
-                    'assets/logo/logo.png',
-                    width: 28,
-                    height: 28,
-                    fit: BoxFit.cover,
+            title: const Text('Cicilan & Reminder'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.bolt_rounded,
+                        size: 16,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${plans.length} pinjaman',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text('RemindSkuyy', overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _openForm(context),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: const Text('Tambah Reminder'),
           ),
           body: SafeArea(
@@ -155,47 +173,46 @@ class DebtListPage extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: contentMaxWidth),
                 child: controller.isLoading
                     ? const Center(child: CircularProgressIndicator())
-                    : Column(
+                    : ListView(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          10,
+                          horizontalPadding,
+                          110,
+                        ),
                         children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              horizontalPadding,
-                              10,
-                              horizontalPadding,
-                              0,
+                          _SummaryCard(
+                            controller: controller,
+                            totalPlans: plans.length,
+                          ),
+                          const SizedBox(height: 16),
+                          if (plans.isEmpty)
+                            const _EmptyState()
+                          else ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                'Daftar pinjaman aktif',
+                                style: textTheme.titleLarge,
+                              ),
                             ),
-                            child: _SummaryCard(controller: controller),
-                          ),
-                          const SizedBox(height: 8),
-                          Expanded(
-                            child: plans.isEmpty
-                                ? const _EmptyState()
-                                : ListView.separated(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      0,
-                                      horizontalPadding,
-                                      96,
-                                    ),
-                                    itemBuilder: (_, index) {
-                                      final plan = plans[index];
-                                      return _DebtPlanCard(
-                                        plan: plan,
-                                        onEditInstallment: (item) =>
-                                            _openForm(context, item: item),
-                                        onDeleteInstallment: (item) =>
-                                            _confirmDelete(context, item),
-                                        onDeletePlan: () =>
-                                            _confirmDeletePlan(context, plan),
-                                        onTogglePaid: (id, value) =>
-                                            controller.togglePaid(id, value),
-                                      );
-                                    },
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 10),
-                                    itemCount: plans.length,
-                                  ),
-                          ),
+                            ...plans.map(
+                              (plan) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _DebtPlanCard(
+                                  plan: plan,
+                                  onEditInstallment: (item) =>
+                                      _openForm(context, item: item),
+                                  onDeleteInstallment: (item) =>
+                                      _confirmDelete(context, item),
+                                  onDeletePlan: () =>
+                                      _confirmDeletePlan(context, plan),
+                                  onTogglePaid: (id, value) =>
+                                      controller.togglePaid(id, value),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
               ),
@@ -208,61 +225,103 @@ class DebtListPage extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.controller});
+  const _SummaryCard({required this.controller, required this.totalPlans});
 
   final DebtController controller;
+  final int totalPlans;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final totalOutstanding = controller.debts
+        .where((item) => !item.isPaid)
+        .fold<double>(0, (sum, item) => sum + item.monthlyCost);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ringkasan',
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 520;
-                final itemWidth = isCompact
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - 12) / 2;
-
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    SizedBox(
-                      width: itemWidth,
-                      child: _SummaryItem(
-                        label: 'Belum Lunas',
-                        value: '${controller.unpaidCount}',
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    SizedBox(
-                      width: itemWidth,
-                      child: _SummaryItem(
-                        label: 'Jatuh Tempo ≤ 3 Hari',
-                        value: '${controller.dueSoonCount}',
-                        color: colorScheme.error,
-                      ),
-                    ),
-                  ],
-                );
-              },
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: LinearGradient(
+          colors: [
+            colorScheme.primary,
+            Color.alphaBlend(
+              colorScheme.secondary.withValues(alpha: 0.18),
+              colorScheme.primary,
             ),
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.primary.withValues(alpha: 0.18),
+            blurRadius: 26,
+            offset: const Offset(0, 18),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Kontrol semua cicilan dalam satu layar',
+            style: textTheme.headlineSmall?.copyWith(
+              color: colorScheme.onPrimary,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Pantau jumlah pinjaman, tagihan dekat, dan nominal aktif secara real-time.',
+            style: textTheme.bodyLarge?.copyWith(
+              color: colorScheme.onPrimary.withValues(alpha: 0.82),
+            ),
+          ),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 520;
+              final itemWidth = isCompact
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 24) / 3;
+
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  SizedBox(
+                    width: itemWidth,
+                    child: _SummaryItem(
+                      label: 'Pinjaman',
+                      value: '$totalPlans',
+                      color: colorScheme.onPrimary,
+                      icon: Icons.layers_outlined,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _SummaryItem(
+                      label: 'Jatuh tempo ≤ 3 hari',
+                      value: '${controller.dueSoonCount}',
+                      color: colorScheme.onPrimary,
+                      icon: Icons.timer_outlined,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _SummaryItem(
+                      label: 'Nominal aktif',
+                      value: formatRupiah(totalOutstanding),
+                      color: colorScheme.onPrimary,
+                      icon: Icons.payments_outlined,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -273,44 +332,44 @@ class _SummaryItem extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    required this.icon,
   });
 
   final String label;
   final String value;
   final Color color;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: color.withValues(alpha: 0.12),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+              letterSpacing: -0.3,
+            ),
           ),
-          child: Icon(Icons.insights_outlined, size: 16, color: color),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.3,
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: color.withValues(alpha: 0.82),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -337,96 +396,134 @@ class _DebtPlanCard extends StatelessWidget {
     final progress = plan.installments.isEmpty
         ? 0.0
         : paidCount / plan.installments.length;
+    final colorScheme = Theme.of(context).colorScheme;
     final displayPlatform = _displayPlatform(
       first.platform,
       '${first.debtorName} ${first.note ?? ''}',
     );
+    final allPaid = paidCount == plan.installments.length;
+    final isOverdue = !allPaid && plan.nextDueDate.isBefore(DateTime.now());
+    final statusColor = allPaid
+        ? colorScheme.secondary
+        : isOverdue
+        ? colorScheme.error
+        : colorScheme.primary;
+    final statusText = allPaid
+        ? 'Lunas'
+        : isOverdue
+        ? 'Perlu cek'
+        : 'Aktif';
 
     return Card(
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        title: Row(
-          children: [
-            _PlatformLogo(
-              platform: first.platform,
-              hintText: '${first.debtorName} ${first.note ?? ''}',
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                first.debtorName,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          title: Row(
+            children: [
+              _PlatformLogo(
+                platform: first.platform,
+                hintText: '${first.debtorName} ${first.note ?? ''}',
               ),
-            ),
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                _Pill(text: displayPlatform),
-                _Pill(text: '${first.tenorMonths} bulan'),
-                _Pill(text: formatRupiah(first.monthlyCost)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '$paidCount/${plan.installments.length} cicilan lunas • Pinjam ${formatDate(first.loanDate)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 8,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      first.debtorName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pinjam ${formatDate(first.loanDate)} • ${plan.installments.length} cicilan',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _Pill(text: displayPlatform),
+                    _Pill(text: '${first.tenorMonths} bulan'),
+                    _Pill(text: formatRupiah(first.monthlyCost)),
+                    _Pill(
+                      text: statusText,
+                      foregroundColor: statusColor,
+                      backgroundColor: statusColor.withValues(alpha: 0.12),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '$paidCount/${plan.installments.length} cicilan lunas • Berikutnya ${formatDate(plan.nextDueDate)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '${(progress * 100).toStringAsFixed(0)}%',
-                  style: Theme.of(context).textTheme.labelLarge,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 9,
+                          backgroundColor: colorScheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            statusColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${(progress * 100).toStringAsFixed(0)}%',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ],
                 ),
               ],
             ),
+          ),
+          trailing: PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'delete_plan') {
+                onDeletePlan();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'delete_plan',
+                child: Text('Hapus Seluruh Cicilan'),
+              ),
+            ],
+          ),
+          children: [
+            for (final item in plan.installments)
+              _InstallmentRow(
+                item: item,
+                onEdit: () => onEditInstallment(item),
+                onDelete: () => onDeleteInstallment(item),
+                onTogglePaid: (value) => onTogglePaid(item.id, value),
+              ),
           ],
         ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            if (value == 'delete_plan') {
-              onDeletePlan();
-            }
-          },
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: 'delete_plan',
-              child: Text('Hapus Seluruh Cicilan'),
-            ),
-          ],
-        ),
-        children: [
-          for (final item in plan.installments)
-            _InstallmentRow(
-              item: item,
-              onEdit: () => onEditInstallment(item),
-              onDelete: () => onDeleteInstallment(item),
-              onTogglePaid: (value) => onTogglePaid(item.id, value),
-            ),
-        ],
       ),
     );
   }
@@ -460,67 +557,83 @@ class _InstallmentRow extends StatelessWidget {
         : _isOverdue
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.tertiary;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        color: colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(
-                'Cicilan ${item.installmentNumber}/${item.tenorMonths}',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cicilan ${item.installmentNumber}/${item.tenorMonths}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatRupiah(item.monthlyCost),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    onEdit();
-                  } else if (value == 'delete') {
-                    onDelete();
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit Cicilan')),
-                  PopupMenuItem(value: 'delete', child: Text('Hapus Cicilan')),
-                ],
-              ),
+              Switch.adaptive(value: item.isPaid, onChanged: onTogglePaid),
             ],
           ),
-          const SizedBox(height: 4),
-          Text('Jatuh tempo: ${formatDate(item.dueDate)}'),
-          if ((item.note ?? '').isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(item.note!),
-          ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
-            spacing: 10,
+            spacing: 8,
             runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Chip(
-                label: Text(statusText),
-                side: BorderSide.none,
-                backgroundColor: statusColor.withValues(alpha: 0.15),
-                labelStyle: TextStyle(color: statusColor),
-                visualDensity: VisualDensity.compact,
+              _Pill(
+                text: statusText,
+                foregroundColor: statusColor,
+                backgroundColor: statusColor.withValues(alpha: 0.12),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch.adaptive(value: item.isPaid, onChanged: onTogglePaid),
-                  const Text('Lunas'),
-                ],
+              _Pill(text: 'Jatuh tempo ${formatDate(item.dueDate)}'),
+            ],
+          ),
+          if ((item.note ?? '').isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              item.note!,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Hapus'),
+                ),
               ),
             ],
           ),
@@ -531,22 +644,26 @@ class _InstallmentRow extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.text});
+  const _Pill({required this.text, this.backgroundColor, this.foregroundColor});
 
   final String text;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: Theme.of(context).colorScheme.secondaryContainer,
+        color: backgroundColor ?? colorScheme.secondaryContainer,
       ),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSecondaryContainer,
+          color: foregroundColor ?? colorScheme.onSecondaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -693,26 +810,38 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.all(28),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.event_note_rounded,
-              size: 60,
-              color: Theme.of(context).colorScheme.primary,
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Icon(
+                Icons.event_note_rounded,
+                size: 34,
+                color: colorScheme.primary,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               'Belum ada reminder',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Tambah data pertama kamu agar notifikasi jatuh tempo bisa aktif.',
+            const SizedBox(height: 8),
+            Text(
+              'Tambah data pertama kamu agar notifikasi jatuh tempo bisa aktif dan dashboard langsung terisi.',
               textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

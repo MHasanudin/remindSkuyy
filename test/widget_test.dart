@@ -7,7 +7,10 @@ void main() {
   ) async {
     await tester.pumpWidget(const RemindSkuyyApp());
 
-    expect(find.text('Mengatur reminder hutang kamu...'), findsOneWidget);
+    expect(
+      find.text('Menyiapkan dashboard cicilan yang lebih modern...'),
+      findsOneWidget,
+    );
 
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pump();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 
 class DebtFormPage extends StatefulWidget {
@@ -135,11 +136,12 @@ class _DebtFormPageState extends State<DebtFormPage> {
         : screenWidth >= 700
         ? 620.0
         : double.infinity;
+    final colorScheme = Theme.of(context).colorScheme;
+    final loanDateText = _loanDate == null
+        ? 'Pilih tanggal pinjam'
+        : formatDate(_loanDate!);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Edit Reminder' : 'Tambah Reminder'),
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -157,121 +159,214 @@ class _DebtFormPageState extends State<DebtFormPage> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    Text(
-                      _isEdit
-                          ? 'Perbarui detail pengingat cicilan'
-                          : 'Isi detail pinjaman baru',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        gradient: LinearGradient(
+                          colors: [
+                            colorScheme.surface,
+                            colorScheme.primary.withValues(alpha: 0.08),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Sistem akan membuat pencatatan otomatis sesuai tenor bulanan.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isEdit ? 'Edit Reminder' : 'Tambah Reminder',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _isEdit
+                                ? 'Perbarui detail cicilan agar reminder tetap akurat.'
+                                : 'Isi detail pinjaman baru. Sistem akan membuat daftar cicilan sesuai tenor bulanan.',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Chip(
+                                avatar: const Icon(
+                                  Icons.calendar_month_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(loanDateText),
+                              ),
+                              Chip(
+                                avatar: const Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _monthlyCostController.text.trim().isEmpty
+                                      ? 'Nominal per bulan'
+                                      : formatRupiah(
+                                          double.tryParse(
+                                                _monthlyCostController.text
+                                                    .replaceAll(',', '.'),
+                                              ) ??
+                                              0,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: _platform,
-                      decoration: const InputDecoration(labelText: 'Platform'),
-                      items: _platformOptions
-                          .map(
-                            (platform) => DropdownMenuItem<String>(
-                              value: platform,
-                              child: Text(platform),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Detail pinjaman',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setState(() {
-                          _platform = value;
-                        });
-                      },
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Platform wajib dipilih';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _debtorController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama/keterangan tagihan',
-                        hintText: 'Contoh: Cicilan Laptop',
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Keterangan wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _monthlyCostController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Biaya per bulan',
-                        hintText: 'Contoh: 350000',
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Biaya per bulan wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _tenorController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Tenor (bulan)',
-                        hintText: 'Contoh: 6',
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Tenor wajib diisi';
-                        }
-                        final parsedTenor = int.tryParse(value);
-                        if (parsedTenor == null || parsedTenor <= 0) {
-                          return 'Tenor tidak valid';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    InkWell(
-                      onTap: _pickLoanDate,
-                      borderRadius: BorderRadius.circular(8),
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Tanggal pinjam',
-                        ),
-                        child: Text(
-                          _loanDate == null
-                              ? 'Pilih tanggal'
-                              : '${_loanDate!.day.toString().padLeft(2, '0')}/${_loanDate!.month.toString().padLeft(2, '0')}/${_loanDate!.year}',
+                            const SizedBox(height: 14),
+                            DropdownButtonFormField<String>(
+                              initialValue: _platform,
+                              decoration: const InputDecoration(
+                                labelText: 'Platform',
+                              ),
+                              items: _platformOptions
+                                  .map(
+                                    (platform) => DropdownMenuItem<String>(
+                                      value: platform,
+                                      child: Text(platform),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  _platform = value;
+                                });
+                              },
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Platform wajib dipilih';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _debtorController,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Nama/keterangan tagihan',
+                                hintText: 'Contoh: Cicilan Laptop',
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Keterangan wajib diisi';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _noteController,
-                      minLines: 2,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Catatan (opsional)',
-                        hintText: 'Contoh: Setiap tanggal 10',
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Nominal & jadwal',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _monthlyCostController,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Biaya per bulan',
+                                hintText: 'Contoh: 350000',
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Biaya per bulan wajib diisi';
+                                }
+                                return null;
+                              },
+                              onChanged: (_) => setState(() {}),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _tenorController,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Tenor (bulan)',
+                                hintText: 'Contoh: 6',
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Tenor wajib diisi';
+                                }
+                                final parsedTenor = int.tryParse(value);
+                                if (parsedTenor == null || parsedTenor <= 0) {
+                                  return 'Tenor tidak valid';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _pickLoanDate,
+                              icon: const Icon(Icons.calendar_today_outlined),
+                              label: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(loanDateText),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Catatan tambahan',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _noteController,
+                              minLines: 2,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                labelText: 'Catatan (opsional)',
+                                hintText: 'Contoh: Setiap tanggal 10',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
                     SizedBox(
-                      height: 50,
+                      height: 54,
                       child: FilledButton.icon(
                         onPressed: _submit,
                         icon: const Icon(Icons.save_outlined),
