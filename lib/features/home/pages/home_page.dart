@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
@@ -20,6 +21,7 @@ class HomePage extends StatelessWidget {
       builder: (context, _) {
         final textTheme = Theme.of(context).textTheme;
         final colorScheme = Theme.of(context).colorScheme;
+        final messenger = ScaffoldMessenger.of(context);
         final debts = controller.debts;
         final totalData = debts.length;
         final paidCount = debts.where((item) => item.isPaid).length;
@@ -37,6 +39,79 @@ class HomePage extends StatelessWidget {
             .where((item) => !item.isPaid)
             .take(3)
             .toList();
+
+        Future<bool> confirmDeleteUpcoming(DebtItem item) async {
+          final shouldDelete = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) {
+              return AlertDialog(
+                title: const Text('Hapus reminder ini?'),
+                content: Text(
+                  'Reminder ${item.debtorName} akan dihapus dari agenda dan daftar cicilan.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: const Text('Hapus'),
+                  ),
+                ],
+              );
+            },
+          );
+
+          if (shouldDelete == true) {
+            await controller.deleteDebt(item.id);
+            messenger.showSnackBar(
+              SnackBar(content: Text('${item.debtorName} berhasil dihapus.')),
+            );
+            return true;
+          }
+
+          return false;
+        }
+
+        Future<void> markUpcomingAsPaid(DebtItem item) async {
+          await controller.togglePaid(item.id, true);
+
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('${item.debtorName} ditandai lunas.'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () {
+                  controller.togglePaid(item.id, false);
+                },
+              ),
+            ),
+          );
+        }
+
+        Future<void> openUpcomingActions(DebtItem item) async {
+          final action = await showModalBottomSheet<_UpcomingSheetAction>(
+            context: context,
+            showDragHandle: true,
+            builder: (sheetContext) {
+              return _UpcomingQuickActionSheet(item: item);
+            },
+          );
+
+          if (!context.mounted || action == null) {
+            return;
+          }
+
+          switch (action) {
+            case _UpcomingSheetAction.edit:
+              context.goEditDebt(item.id);
+            case _UpcomingSheetAction.markPaid:
+              await markUpcomingAsPaid(item);
+            case _UpcomingSheetAction.delete:
+              await confirmDeleteUpcoming(item);
+          }
+        }
 
         return Scaffold(
           body: SafeArea(
@@ -146,7 +221,12 @@ class HomePage extends StatelessWidget {
                 const SizedBox(height: 20),
                 _RevealOnBuild(
                   delay: 80,
-                  child: Text('Insight hari ini', style: textTheme.titleLarge),
+                  child: Text(
+                    'Insight hari ini',
+                    style: textTheme.titleLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -217,7 +297,9 @@ class HomePage extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Agenda terdekat',
-                          style: textTheme.titleLarge,
+                          style: textTheme.titleLarge?.copyWith(
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                       Text(
@@ -267,7 +349,40 @@ class HomePage extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _RevealOnBuild(
                         delay: 320 + (entry.key * 60),
-                        child: _UpcomingCard(item: entry.value),
+                        child: Dismissible(
+                          key: ValueKey('upcoming_${entry.value.id}'),
+                          direction: DismissDirection.horizontal,
+                          confirmDismiss: (direction) async {
+                            if (direction == DismissDirection.startToEnd) {
+                              context.goEditDebt(entry.value.id);
+                              return false;
+                            }
+
+                            if (direction == DismissDirection.endToStart) {
+                              return confirmDeleteUpcoming(entry.value);
+                            }
+
+                            return false;
+                          },
+                          background: const _DashboardSwipeActionBackground(
+                            alignment: Alignment.centerLeft,
+                            icon: Icons.edit_rounded,
+                            label: 'Edit cepat',
+                            color: Color(0xFF5F52F5),
+                          ),
+                          secondaryBackground:
+                              const _DashboardSwipeActionBackground(
+                                alignment: Alignment.centerRight,
+                                icon: Icons.delete_outline_rounded,
+                                label: 'Hapus cepat',
+                                color: Color(0xFFE35D6A),
+                              ),
+                          child: _UpcomingCard(
+                            item: entry.value,
+                            onTap: () => context.goEditDebt(entry.value.id),
+                            onLongPress: () => openUpcomingActions(entry.value),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -300,7 +415,9 @@ class HomePage extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   'Tips UX cepat',
-                                  style: textTheme.titleMedium,
+                                  style: textTheme.titleMedium?.copyWith(
+                                    color: colorScheme.onSurface,
+                                  ),
                                 ),
                               ),
                             ],
@@ -309,7 +426,9 @@ class HomePage extends StatelessWidget {
                           Text(
                             'Gunakan nama tagihan yang spesifik seperti “Laptop kantor” atau “Motor bulanan” supaya notifikasi lebih mudah dikenali saat muncul.',
                             style: textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.92,
+                              ),
                             ),
                           ),
                         ],
@@ -388,7 +507,7 @@ class _HeroStat extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.onPrimary.withValues(alpha: 0.78),
+              color: colorScheme.onPrimary.withValues(alpha: 0.88),
             ),
           ),
         ],
@@ -415,6 +534,11 @@ class _InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final colorScheme = Theme.of(context).colorScheme;
+    final actionColor = Color.alphaBlend(
+      accent.withValues(alpha: 0.28),
+      colorScheme.onSurface,
+    );
     final itemWidth = width > 780
         ? (width - 56) / 3
         : width > 520
@@ -442,12 +566,17 @@ class _InsightCard extends StatelessWidget {
                   child: Icon(icon, color: accent),
                 ),
                 const SizedBox(height: 18),
-                Text(value, style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   title,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
                   ),
                 ),
                 if (onTap != null) ...[
@@ -456,7 +585,7 @@ class _InsightCard extends StatelessWidget {
                     'Lihat detail',
                     style: Theme.of(
                       context,
-                    ).textTheme.labelLarge?.copyWith(color: accent),
+                    ).textTheme.labelLarge?.copyWith(color: actionColor),
                   ),
                 ],
               ],
@@ -469,70 +598,306 @@ class _InsightCard extends StatelessWidget {
 }
 
 class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard({required this.item});
+  const _UpcomingCard({required this.item, this.onTap, this.onLongPress});
+
+  final DebtItem item;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isOverdue = item.dueDate.isBefore(DateTime.now());
+    final actionColor = isOverdue ? colorScheme.error : colorScheme.primary;
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: (isOverdue ? colorScheme.error : colorScheme.primary)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  isOverdue
+                      ? Icons.warning_amber_rounded
+                      : Icons.calendar_month_rounded,
+                  color: isOverdue ? colorScheme.error : colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.debtorName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formatDate(item.dueDate)} • ${formatRupiah(item.monthlyCost)}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.92,
+                        ),
+                      ),
+                    ),
+                    if (onTap != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        onLongPress != null
+                            ? 'Tap untuk edit • Tahan untuk aksi cepat'
+                            : 'Tap untuk edit reminder',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelMedium?.copyWith(color: actionColor),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          (isOverdue
+                                  ? colorScheme.error
+                                  : colorScheme.secondary)
+                              .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      isOverdue ? 'Terlambat' : 'Segera',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: isOverdue
+                            ? colorScheme.error
+                            : colorScheme.secondary,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(height: 10),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashboardSwipeActionBackground extends StatelessWidget {
+  const _DashboardSwipeActionBackground({
+    required this.alignment,
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final Alignment alignment;
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      alignment: alignment,
+      child: Row(
+        mainAxisAlignment: alignment == Alignment.centerLeft
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.end,
+        children: [
+          if (alignment == Alignment.centerRight) ...[
+            Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: color),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Icon(icon, color: color),
+          if (alignment == Alignment.centerLeft) ...[
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: color),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+enum _UpcomingSheetAction { edit, markPaid, delete }
+
+class _UpcomingQuickActionSheet extends StatelessWidget {
+  const _UpcomingQuickActionSheet({required this.item});
 
   final DebtItem item;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final isOverdue = item.dueDate.isBefore(DateTime.now());
 
-    return Card(
+    return SafeArea(
+      top: false,
       child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: (isOverdue ? colorScheme.error : colorScheme.primary)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                isOverdue
-                    ? Icons.warning_amber_rounded
-                    : Icons.calendar_month_rounded,
-                color: isOverdue ? colorScheme.error : colorScheme.primary,
+            Text(
+              item.debtorName,
+              style: textTheme.titleLarge?.copyWith(
+                color: colorScheme.onSurface,
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.debtorName,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${formatDate(item.dueDate)} • ${formatRupiah(item.monthlyCost)}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 6),
+            Text(
+              '${formatDate(item.dueDate)} • ${formatRupiah(item.monthlyCost)}',
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: (isOverdue ? colorScheme.error : colorScheme.secondary)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                isOverdue ? 'Terlambat' : 'Segera',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: isOverdue ? colorScheme.error : colorScheme.secondary,
-                ),
-              ),
+            const SizedBox(height: 18),
+            _UpcomingActionTile(
+              icon: Icons.edit_rounded,
+              label: 'Edit reminder',
+              subtitle: 'Buka form edit untuk memperbarui detail cicilan.',
+              color: colorScheme.primary,
+              onTap: () => Navigator.of(context).pop(_UpcomingSheetAction.edit),
+            ),
+            const SizedBox(height: 10),
+            _UpcomingActionTile(
+              icon: Icons.task_alt_rounded,
+              label: 'Tandai lunas',
+              subtitle: 'Update status cicilan dan tampilkan opsi undo.',
+              color: colorScheme.secondary,
+              onTap: () =>
+                  Navigator.of(context).pop(_UpcomingSheetAction.markPaid),
+            ),
+            const SizedBox(height: 10),
+            _UpcomingActionTile(
+              icon: isOverdue
+                  ? Icons.warning_amber_rounded
+                  : Icons.delete_outline_rounded,
+              label: 'Hapus reminder',
+              subtitle: 'Hapus item ini dari daftar cicilan aktif.',
+              color: colorScheme.error,
+              onTap: () =>
+                  Navigator.of(context).pop(_UpcomingSheetAction.delete),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UpcomingActionTile extends StatelessWidget {
+  const _UpcomingActionTile({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: color.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.92,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right_rounded, color: color),
+            ],
+          ),
         ),
       ),
     );
@@ -583,14 +948,14 @@ class _PlatformInsightCard extends StatelessWidget {
               Text(
                 'Belum ada data aktif untuk dianalisis per platform.',
                 style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
                 ),
               )
             else ...[
               Text(
                 'Lihat platform mana yang paling besar kontribusi tagihan aktifnya.',
                 style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
                 ),
               ),
               const SizedBox(height: 16),
@@ -653,7 +1018,9 @@ class _MonthlyTrendCard extends StatelessWidget {
                       Text(
                         'Prediksi tagihan aktif berdasarkan jatuh tempo terdekat.',
                         style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.92,
+                          ),
                         ),
                       ),
                     ],
@@ -666,7 +1033,7 @@ class _MonthlyTrendCard extends StatelessWidget {
               Text(
                 'Belum ada data jatuh tempo aktif untuk ditampilkan di grafik.',
                 style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
                 ),
               )
             else
@@ -708,9 +1075,9 @@ class _TrendBar extends StatelessWidget {
         Text(
           point.amount <= 0 ? '-' : formatRupiah(point.amount),
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
+          ),
         ),
         const SizedBox(height: 10),
         TweenAnimationBuilder<double>(
@@ -740,7 +1107,12 @@ class _TrendBar extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        Text(point.label, style: Theme.of(context).textTheme.labelMedium),
+        Text(
+          point.label,
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: colorScheme.onSurface),
+        ),
       ],
     );
   }
@@ -779,7 +1151,9 @@ class _GettingStartedCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Mulai dalam 3 langkah',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ],
@@ -859,7 +1233,7 @@ class _GettingStartedStep extends StatelessWidget {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
                 ),
               ),
             ],
@@ -911,9 +1285,9 @@ class _PlatformBar extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           '${(item.share * 100).toStringAsFixed(0)}% dari tagihan aktif',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
+          ),
         ),
       ],
     );
