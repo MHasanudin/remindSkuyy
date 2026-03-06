@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
+import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 
 class DebtFormPage extends StatefulWidget {
-  const DebtFormPage({super.key, this.initial});
+  const DebtFormPage({super.key, required this.controller, this.initial});
+
+  final DebtController controller;
 
   final DebtItem? initial;
 
@@ -30,6 +35,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
 
   DateTime? _loanDate;
   String? _platform;
+  bool _isSaving = false;
 
   bool get _isEdit => widget.initial != null;
 
@@ -78,7 +84,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -124,7 +130,34 @@ class _DebtFormPageState extends State<DebtFormPage> {
       isPaid: widget.initial?.isPaid ?? false,
     );
 
-    Navigator.of(context).pop(result);
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      if (_isEdit) {
+        await widget.controller.updateDebt(result);
+      } else {
+        await widget.controller.addDebt(result);
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      context.go(AppRouter.debtsPath);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menyimpan reminder.')),
+      );
+      setState(() {
+        _isSaving = false;
+      });
+    }
   }
 
   @override
@@ -159,6 +192,28 @@ class _DebtFormPageState extends State<DebtFormPage> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        children: [
+                          IconButton.filledTonal(
+                            onPressed: _isSaving
+                                ? null
+                                : () => context.go(AppRouter.debtsPath),
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _isEdit
+                                  ? 'Edit data cicilan'
+                                  : 'Tambah data cicilan',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _RevealFormSection(
                       delay: 0,
                       child: Container(
@@ -397,10 +452,12 @@ class _DebtFormPageState extends State<DebtFormPage> {
                       child: SizedBox(
                         height: 54,
                         child: FilledButton.icon(
-                          onPressed: _submit,
+                          onPressed: _isSaving ? null : _submit,
                           icon: const Icon(Icons.save_outlined),
                           label: Text(
-                            _isEdit
+                            _isSaving
+                                ? 'Menyimpan...'
+                                : _isEdit
                                 ? 'Simpan Perubahan'
                                 : 'Simpan & Buat Cicilan',
                           ),

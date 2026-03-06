@@ -16,7 +16,7 @@ void main() {
     );
 
     await tester.pump(const Duration(milliseconds: 1500));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Beranda'), findsWidgets);
     expect(find.text('Hutang'), findsOneWidget);

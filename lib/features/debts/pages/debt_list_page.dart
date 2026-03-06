@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
-import 'package:remindskuyy/features/debts/pages/debt_form_page.dart';
 
 enum _DebtFilter { all, active, dueSoon, overdue, paid }
 
@@ -50,20 +51,8 @@ class _DebtListPageState extends State<DebtListPage> {
 
   String get _searchQuery => _searchController.text.trim().toLowerCase();
 
-  Future<void> _openForm(BuildContext context, {DebtItem? item}) async {
-    final result = await Navigator.of(context).push<DebtItem>(
-      MaterialPageRoute(builder: (_) => DebtFormPage(initial: item)),
-    );
-    if (result == null) {
-      return;
-    }
-
-    if (item == null) {
-      await widget.controller.addDebt(result);
-      return;
-    }
-
-    await widget.controller.updateDebt(result);
+  void _openForm(BuildContext context, {DebtItem? item}) {
+    context.go(AppRouter.debtFormPath, extra: item);
   }
 
   Future<void> _confirmDelete(BuildContext context, DebtItem item) async {
