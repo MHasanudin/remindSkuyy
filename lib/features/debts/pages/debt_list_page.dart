@@ -6,6 +6,14 @@ import 'package:remindskuyy/features/debts/pages/debt_form_page.dart';
 
 enum _DebtFilter { all, active, dueSoon, overdue, paid }
 
+enum _DebtSort {
+  dueDateAsc,
+  dueDateDesc,
+  monthlyCostDesc,
+  monthlyCostAsc,
+  progressDesc,
+}
+
 class DebtListPage extends StatefulWidget {
   const DebtListPage({super.key, required this.controller});
 
@@ -18,6 +26,8 @@ class DebtListPage extends StatefulWidget {
 class _DebtListPageState extends State<DebtListPage> {
   late final TextEditingController _searchController;
   _DebtFilter _selectedFilter = _DebtFilter.all;
+  String? _selectedPlatform;
+  _DebtSort _selectedSort = _DebtSort.dueDateAsc;
 
   @override
   void initState() {
@@ -172,13 +182,51 @@ class _DebtListPageState extends State<DebtListPage> {
   }
 
   List<_GroupedDebtPlan> _filterPlans(List<_GroupedDebtPlan> plans) {
-    return plans.where((plan) {
-      return _matchesSearch(plan) && _matchesFilter(plan, _selectedFilter);
+    final filtered = plans.where((plan) {
+      final matchesPlatform =
+          _selectedPlatform == null ||
+          _normalizedPlatform(plan.displayPlatform) == _selectedPlatform;
+
+      return _matchesSearch(plan) &&
+          _matchesFilter(plan, _selectedFilter) &&
+          matchesPlatform;
     }).toList();
+
+    filtered.sort((a, b) => _sortPlans(a, b, _selectedSort));
+    return filtered;
   }
 
   int _countForFilter(List<_GroupedDebtPlan> plans, _DebtFilter filter) {
     return plans.where((plan) => _matchesFilter(plan, filter)).length;
+  }
+
+  int _sortPlans(_GroupedDebtPlan a, _GroupedDebtPlan b, _DebtSort sort) {
+    return switch (sort) {
+      _DebtSort.dueDateAsc => a.nextDueDate.compareTo(b.nextDueDate),
+      _DebtSort.dueDateDesc => b.nextDueDate.compareTo(a.nextDueDate),
+      _DebtSort.monthlyCostDesc => b.monthlyCost.compareTo(a.monthlyCost),
+      _DebtSort.monthlyCostAsc => a.monthlyCost.compareTo(b.monthlyCost),
+      _DebtSort.progressDesc => b.progress.compareTo(a.progress),
+    };
+  }
+
+  List<String> _platformOptions(List<_GroupedDebtPlan> plans) {
+    final options =
+        plans
+            .map((plan) => _normalizedPlatform(plan.displayPlatform))
+            .toSet()
+            .toList()
+          ..sort();
+    return options;
+  }
+
+  void _resetAdvancedFilters() {
+    setState(() {
+      _selectedPlatform = null;
+      _selectedSort = _DebtSort.dueDateAsc;
+      _selectedFilter = _DebtFilter.all;
+    });
+    _searchController.clear();
   }
 
   @override
@@ -200,8 +248,14 @@ class _DebtListPageState extends State<DebtListPage> {
             ? 860.0
             : double.infinity;
         final plans = _buildPlans(widget.controller.debts);
+        final platformOptions = _platformOptions(plans);
         final filteredPlans = _filterPlans(plans);
         final hasSearch = _searchController.text.trim().isNotEmpty;
+        final hasAdvancedFilters =
+            _selectedPlatform != null ||
+            _selectedSort != _DebtSort.dueDateAsc ||
+            _selectedFilter != _DebtFilter.all ||
+            hasSearch;
 
         return Scaffold(
           appBar: AppBar(
@@ -293,6 +347,99 @@ class _DebtListPageState extends State<DebtListPage> {
                                           : null,
                                     ),
                                   ),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child:
+                                            DropdownButtonFormField<_DebtSort>(
+                                              initialValue: _selectedSort,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Urutkan',
+                                              ),
+                                              items: _DebtSort.values
+                                                  .map(
+                                                    (sort) => DropdownMenuItem(
+                                                      value: sort,
+                                                      child: Text(
+                                                        _sortLabel(sort),
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                              onChanged: (value) {
+                                                if (value == null) {
+                                                  return;
+                                                }
+                                                setState(() {
+                                                  _selectedSort = value;
+                                                });
+                                              },
+                                            ),
+                                      ),
+                                      if (hasAdvancedFilters) ...[
+                                        const SizedBox(width: 12),
+                                        IconButton.filledTonal(
+                                          onPressed: _resetAdvancedFilters,
+                                          icon: const Icon(
+                                            Icons.restart_alt_rounded,
+                                          ),
+                                          tooltip: 'Reset filter',
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  if (platformOptions.isNotEmpty) ...[
+                                    const SizedBox(height: 14),
+                                    Text(
+                                      'Platform',
+                                      style: textTheme.titleSmall,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: ChoiceChip(
+                                              label: const Text(
+                                                'Semua platform',
+                                              ),
+                                              selected:
+                                                  _selectedPlatform == null,
+                                              onSelected: (_) {
+                                                setState(() {
+                                                  _selectedPlatform = null;
+                                                });
+                                              },
+                                            ),
+                                          ),
+                                          for (final platform
+                                              in platformOptions)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 8,
+                                              ),
+                                              child: ChoiceChip(
+                                                label: Text(platform),
+                                                selected:
+                                                    _selectedPlatform ==
+                                                    platform,
+                                                onSelected: (_) {
+                                                  setState(() {
+                                                    _selectedPlatform =
+                                                        platform;
+                                                  });
+                                                },
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 14),
                                   Wrap(
                                     spacing: 8,
@@ -718,6 +865,20 @@ class _DebtPlanCard extends StatelessWidget {
   }
 }
 
+String _sortLabel(_DebtSort sort) {
+  return switch (sort) {
+    _DebtSort.dueDateAsc => 'Tanggal terdekat',
+    _DebtSort.dueDateDesc => 'Tanggal terjauh',
+    _DebtSort.monthlyCostDesc => 'Nominal terbesar',
+    _DebtSort.monthlyCostAsc => 'Nominal terkecil',
+    _DebtSort.progressDesc => 'Progress tertinggi',
+  };
+}
+
+String _normalizedPlatform(String value) {
+  return value.trim().isEmpty ? 'Lainnya' : value.trim();
+}
+
 class _InstallmentRow extends StatelessWidget {
   const _InstallmentRow({
     required this.item,
@@ -1086,6 +1247,22 @@ class _GroupedDebtPlan {
   }
 
   String get debtorName => installments.first.debtorName;
+
+  String get displayPlatform => _displayPlatform(
+    installments.first.platform,
+    '${installments.first.debtorName} ${installments.first.note ?? ''}',
+  );
+
+  double get monthlyCost => installments.first.monthlyCost;
+
+  double get progress {
+    if (installments.isEmpty) {
+      return 0;
+    }
+
+    final paidCount = installments.where((item) => item.isPaid).length;
+    return paidCount / installments.length;
+  }
 }
 
 class _EmptyState extends StatelessWidget {
