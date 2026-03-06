@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
@@ -145,7 +144,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
         return;
       }
 
-      context.go(AppRouter.debtsPath);
+      context.goDebts();
     } catch (_) {
       if (!mounted) {
         return;
@@ -197,9 +196,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                       child: Row(
                         children: [
                           IconButton.filledTonal(
-                            onPressed: _isSaving
-                                ? null
-                                : () => context.go(AppRouter.debtsPath),
+                            onPressed: _isSaving ? null : context.goDebts,
                             icon: const Icon(Icons.arrow_back_rounded),
                           ),
                           const SizedBox(width: 12),

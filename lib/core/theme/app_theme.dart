@@ -139,15 +139,15 @@ class AppTheme {
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: MaterialStatePropertyAll(scheme.surface),
-          surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
-          shape: MaterialStatePropertyAll(
+          backgroundColor: WidgetStatePropertyAll(scheme.surface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
-          side: MaterialStatePropertyAll(
+          side: WidgetStatePropertyAll(
             BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9)),
           ),
-          padding: const MaterialStatePropertyAll(
+          padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(vertical: 8),
           ),
         ),
@@ -155,12 +155,12 @@ class AppTheme {
       dropdownMenuTheme: DropdownMenuThemeData(
         textStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
         menuStyle: MenuStyle(
-          backgroundColor: MaterialStatePropertyAll(scheme.surface),
-          surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
-          shape: MaterialStatePropertyAll(
+          backgroundColor: WidgetStatePropertyAll(scheme.surface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
-          side: MaterialStatePropertyAll(
+          side: WidgetStatePropertyAll(
             BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9)),
           ),
         ),
@@ -207,11 +207,11 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 72,
-        labelTextStyle: MaterialStatePropertyAll(
+        labelTextStyle: WidgetStatePropertyAll(
           textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
-        iconTheme: MaterialStateProperty.resolveWith((states) {
-          final selected = states.contains(MaterialState.selected);
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
             color: selected ? scheme.primary : scheme.onSurfaceVariant,
@@ -226,28 +226,28 @@ class AppTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          padding: const MaterialStatePropertyAll(
+          padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 10, vertical: 14),
           ),
-          side: MaterialStatePropertyAll(
+          side: WidgetStatePropertyAll(
             BorderSide(color: scheme.outlineVariant),
           ),
-          shape: MaterialStatePropertyAll(
+          shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
-          backgroundColor: MaterialStateProperty.resolveWith((states) {
-            if (states.contains(MaterialState.selected)) {
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
               return scheme.primary.withValues(alpha: isDark ? 0.26 : 0.10);
             }
             return scheme.surface;
           }),
-          foregroundColor: MaterialStateProperty.resolveWith((states) {
-            if (states.contains(MaterialState.selected)) {
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
               return scheme.primary;
             }
             return scheme.onSurfaceVariant;
           }),
-          textStyle: MaterialStatePropertyAll(textTheme.labelLarge),
+          textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -334,14 +334,14 @@ class AppTheme {
         space: 1,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.onPrimary;
           }
           return null;
         }),
-        trackColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.primary;
           }
           return null;
@@ -359,31 +359,31 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         headerBackgroundColor: scheme.primary,
         headerForegroundColor: scheme.onPrimary,
-        dayForegroundColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.onPrimary;
           }
-          if (states.contains(MaterialState.disabled)) {
+          if (states.contains(WidgetState.disabled)) {
             return scheme.onSurfaceVariant.withValues(alpha: 0.4);
           }
           return scheme.onSurface;
         }),
-        dayBackgroundColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.primary;
           }
           return null;
         }),
-        todayForegroundColor: MaterialStatePropertyAll(scheme.primary),
+        todayForegroundColor: WidgetStatePropertyAll(scheme.primary),
         todayBorder: BorderSide(color: scheme.primary),
-        yearForegroundColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        yearForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.onPrimary;
           }
           return scheme.onSurface;
         }),
-        yearBackgroundColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return scheme.primary;
           }
           return null;

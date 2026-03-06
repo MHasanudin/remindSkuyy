@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 import 'package:remindskuyy/features/debts/pages/debt_form_page.dart';
 import 'package:remindskuyy/features/debts/pages/debt_list_page.dart';
@@ -10,11 +9,22 @@ import 'package:remindskuyy/features/settings/pages/settings_page.dart';
 import 'package:remindskuyy/features/splash/pages/splash_page.dart';
 
 class AppRouter {
+  static const String splashRouteName = 'splash';
+  static const String homeRouteName = 'home';
+  static const String debtsRouteName = 'debts';
+  static const String createDebtRouteName = 'create-debt';
+  static const String editDebtRouteName = 'edit-debt';
+  static const String settingsRouteName = 'settings';
+
   static const String splashPath = '/splash';
   static const String homePath = '/';
   static const String debtsPath = '/debts';
-  static const String debtFormPath = '/debts/form';
+  static const String createDebtPath = '/debts/new';
+  static const String editDebtPath = '/debts/edit/:debtId';
   static const String settingsPath = '/settings';
+  static const String debtIdParam = 'debtId';
+
+  static String editDebtLocation(String debtId) => '/debts/edit/$debtId';
 
   static GoRouter create({
     required DebtController controller,
@@ -41,6 +51,7 @@ class AppRouter {
       },
       routes: [
         GoRoute(
+          name: splashRouteName,
           path: splashPath,
           builder: (context, state) => const SplashPage(),
         ),
@@ -53,17 +64,20 @@ class AppRouter {
           },
           routes: [
             GoRoute(
+              name: homeRouteName,
               path: homePath,
               builder: (context, state) => HomePage(
                 controller: controller,
-                onOpenDebts: () => context.go(debtsPath),
+                onOpenDebts: () => context.goDebts(),
               ),
             ),
             GoRoute(
+              name: debtsRouteName,
               path: debtsPath,
               builder: (context, state) => DebtListPage(controller: controller),
             ),
             GoRoute(
+              name: settingsRouteName,
               path: settingsPath,
               builder: (context, state) => SettingsPage(
                 controller: controller,
@@ -74,11 +88,23 @@ class AppRouter {
           ],
         ),
         GoRoute(
-          path: debtFormPath,
+          name: createDebtRouteName,
+          path: createDebtPath,
+          builder: (context, state) => DebtFormPage(controller: controller),
+        ),
+        GoRoute(
+          name: editDebtRouteName,
+          path: editDebtPath,
+          redirect: (context, state) {
+            final debtId = state.pathParameters[debtIdParam];
+            if (debtId == null || controller.findDebtById(debtId) == null) {
+              return debtsPath;
+            }
+            return null;
+          },
           builder: (context, state) {
-            final initial = state.extra is DebtItem
-                ? state.extra as DebtItem
-                : null;
+            final debtId = state.pathParameters[debtIdParam]!;
+            final initial = controller.findDebtById(debtId)!;
             return DebtFormPage(controller: controller, initial: initial);
           },
         ),
@@ -95,4 +121,16 @@ class AppRouter {
     }
     return 0;
   }
+}
+
+extension AppRouterNavigation on BuildContext {
+  void goHome() => go(AppRouter.homePath);
+
+  void goDebts() => go(AppRouter.debtsPath);
+
+  void goSettings() => go(AppRouter.settingsPath);
+
+  void goCreateDebt() => go(AppRouter.createDebtPath);
+
+  void goEditDebt(String debtId) => go(AppRouter.editDebtLocation(debtId));
 }

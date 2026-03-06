@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 
 class MainNavigationPage extends StatelessWidget {
@@ -11,12 +10,6 @@ class MainNavigationPage extends StatelessWidget {
 
   final int selectedIndex;
   final Widget child;
-
-  static const List<String> _paths = [
-    AppRouter.homePath,
-    AppRouter.debtsPath,
-    AppRouter.settingsPath,
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +40,14 @@ class MainNavigationPage extends StatelessWidget {
             child: NavigationBar(
               selectedIndex: selectedIndex,
               onDestinationSelected: (index) {
-                context.go(_paths[index]);
+                switch (index) {
+                  case 0:
+                    context.goHome();
+                  case 1:
+                    context.goDebts();
+                  case 2:
+                    context.goSettings();
+                }
               },
               destinations: const [
                 NavigationDestination(

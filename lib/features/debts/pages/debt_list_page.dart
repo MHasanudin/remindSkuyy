@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
@@ -52,7 +51,12 @@ class _DebtListPageState extends State<DebtListPage> {
   String get _searchQuery => _searchController.text.trim().toLowerCase();
 
   void _openForm(BuildContext context, {DebtItem? item}) {
-    context.go(AppRouter.debtFormPath, extra: item);
+    if (item == null) {
+      context.goCreateDebt();
+      return;
+    }
+
+    context.goEditDebt(item.id);
   }
 
   Future<void> _confirmDelete(BuildContext context, DebtItem item) async {

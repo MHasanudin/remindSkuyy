@@ -25,6 +25,15 @@ class DebtController extends ChangeNotifier {
   bool get weeklySummaryEnabled => _weeklySummaryEnabled;
   DateTime? get lastBackupAt => _lastBackupAt;
 
+  DebtItem? findDebtById(String id) {
+    for (final debt in _debts) {
+      if (debt.id == id) {
+        return debt;
+      }
+    }
+    return null;
+  }
+
   int get unpaidCount => _debts.where((item) => !item.isPaid).length;
 
   int get dueSoonCount {
