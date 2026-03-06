@@ -4,10 +4,41 @@ import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 import 'package:remindskuyy/features/debts/pages/debt_form_page.dart';
 
-class DebtListPage extends StatelessWidget {
+enum _DebtFilter { all, active, dueSoon, overdue, paid }
+
+class DebtListPage extends StatefulWidget {
   const DebtListPage({super.key, required this.controller});
 
   final DebtController controller;
+
+  @override
+  State<DebtListPage> createState() => _DebtListPageState();
+}
+
+class _DebtListPageState extends State<DebtListPage> {
+  late final TextEditingController _searchController;
+  _DebtFilter _selectedFilter = _DebtFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController()
+      ..addListener(_handleSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_handleSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleSearchChanged() {
+    setState(() {});
+  }
+
+  String get _searchQuery => _searchController.text.trim().toLowerCase();
 
   Future<void> _openForm(BuildContext context, {DebtItem? item}) async {
     final result = await Navigator.of(context).push<DebtItem>(
@@ -18,11 +49,11 @@ class DebtListPage extends StatelessWidget {
     }
 
     if (item == null) {
-      await controller.addDebt(result);
+      await widget.controller.addDebt(result);
       return;
     }
 
-    await controller.updateDebt(result);
+    await widget.controller.updateDebt(result);
   }
 
   Future<void> _confirmDelete(BuildContext context, DebtItem item) async {
@@ -46,7 +77,7 @@ class DebtListPage extends StatelessWidget {
       },
     );
     if (yes == true) {
-      await controller.deleteDebt(item.id);
+      await widget.controller.deleteDebt(item.id);
     }
   }
 
@@ -76,7 +107,7 @@ class DebtListPage extends StatelessWidget {
       },
     );
     if (yes == true) {
-      await controller.deleteDebtsByIds(
+      await widget.controller.deleteDebtsByIds(
         plan.installments.map((item) => item.id).toList(),
       );
     }
@@ -106,10 +137,54 @@ class DebtListPage extends StatelessWidget {
     return plans;
   }
 
+  bool _matchesFilter(_GroupedDebtPlan plan, _DebtFilter filter) {
+    final now = DateTime.now();
+    final soonLimit = now.add(const Duration(days: 3));
+
+    return switch (filter) {
+      _DebtFilter.all => true,
+      _DebtFilter.active => plan.installments.any((item) => !item.isPaid),
+      _DebtFilter.dueSoon => plan.installments.any(
+        (item) =>
+            !item.isPaid &&
+            item.dueDate.isAfter(now) &&
+            item.dueDate.isBefore(soonLimit),
+      ),
+      _DebtFilter.overdue => plan.installments.any(
+        (item) => !item.isPaid && item.dueDate.isBefore(now),
+      ),
+      _DebtFilter.paid => plan.installments.every((item) => item.isPaid),
+    };
+  }
+
+  bool _matchesSearch(_GroupedDebtPlan plan) {
+    if (_searchQuery.isEmpty) {
+      return true;
+    }
+
+    final searchableText = [
+      plan.debtorName,
+      plan.installments.first.platform,
+      for (final installment in plan.installments) installment.note ?? '',
+    ].join(' ').toLowerCase();
+
+    return searchableText.contains(_searchQuery);
+  }
+
+  List<_GroupedDebtPlan> _filterPlans(List<_GroupedDebtPlan> plans) {
+    return plans.where((plan) {
+      return _matchesSearch(plan) && _matchesFilter(plan, _selectedFilter);
+    }).toList();
+  }
+
+  int _countForFilter(List<_GroupedDebtPlan> plans, _DebtFilter filter) {
+    return plans.where((plan) => _matchesFilter(plan, filter)).length;
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: controller,
+      animation: widget.controller,
       builder: (context, _) {
         final colorScheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
@@ -124,7 +199,9 @@ class DebtListPage extends StatelessWidget {
             : screenWidth >= 900
             ? 860.0
             : double.infinity;
-        final plans = _buildPlans(controller.debts);
+        final plans = _buildPlans(widget.controller.debts);
+        final filteredPlans = _filterPlans(plans);
+        final hasSearch = _searchController.text.trim().isNotEmpty;
 
         return Scaffold(
           appBar: AppBar(
@@ -171,7 +248,7 @@ class DebtListPage extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: contentMaxWidth),
-                child: controller.isLoading
+                child: widget.controller.isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : ListView(
                         padding: EdgeInsets.fromLTRB(
@@ -182,35 +259,137 @@ class DebtListPage extends StatelessWidget {
                         ),
                         children: [
                           _SummaryCard(
-                            controller: controller,
+                            controller: widget.controller,
                             totalPlans: plans.length,
+                          ),
+                          const SizedBox(height: 16),
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Cari & filter cepat',
+                                    style: textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextField(
+                                    controller: _searchController,
+                                    decoration: InputDecoration(
+                                      hintText:
+                                          'Cari nama tagihan, platform, atau catatan',
+                                      prefixIcon: const Icon(
+                                        Icons.search_rounded,
+                                      ),
+                                      suffixIcon: hasSearch
+                                          ? IconButton(
+                                              onPressed:
+                                                  _searchController.clear,
+                                              icon: const Icon(
+                                                Icons.close_rounded,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final filter in _DebtFilter.values)
+                                        ChoiceChip(
+                                          label: Text(
+                                            '${_filterLabel(filter)} (${_countForFilter(plans, filter)})',
+                                          ),
+                                          selected: _selectedFilter == filter,
+                                          onSelected: (_) {
+                                            setState(() {
+                                              _selectedFilter = filter;
+                                            });
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 16),
                           if (plans.isEmpty)
                             const _EmptyState()
                           else ...[
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                'Daftar pinjaman aktif',
-                                style: textTheme.titleLarge,
-                              ),
-                            ),
-                            ...plans.map(
-                              (plan) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _DebtPlanCard(
-                                  plan: plan,
-                                  onEditInstallment: (item) =>
-                                      _openForm(context, item: item),
-                                  onDeleteInstallment: (item) =>
-                                      _confirmDelete(context, item),
-                                  onDeletePlan: () =>
-                                      _confirmDeletePlan(context, plan),
-                                  onTogglePaid: (id, value) =>
-                                      controller.togglePaid(id, value),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Daftar pinjaman aktif',
+                                    style: textTheme.titleLarge,
+                                  ),
                                 ),
-                              ),
+                                Text(
+                                  '${filteredPlans.length} hasil',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 260),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: filteredPlans.isEmpty
+                                  ? _FilteredEmptyState(
+                                      key: ValueKey(
+                                        'empty_${_selectedFilter.name}_${_searchController.text}',
+                                      ),
+                                      hasSearch: hasSearch,
+                                      onClearSearch: _searchController.clear,
+                                    )
+                                  : Column(
+                                      key: ValueKey(
+                                        'list_${_selectedFilter.name}_${_searchController.text}_${filteredPlans.length}',
+                                      ),
+                                      children: [
+                                        for (
+                                          var index = 0;
+                                          index < filteredPlans.length;
+                                          index++
+                                        )
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 12,
+                                            ),
+                                            child: _AnimatedPlanCard(
+                                              index: index,
+                                              child: _DebtPlanCard(
+                                                plan: filteredPlans[index],
+                                                onEditInstallment: (item) =>
+                                                    _openForm(
+                                                      context,
+                                                      item: item,
+                                                    ),
+                                                onDeleteInstallment: (item) =>
+                                                    _confirmDelete(
+                                                      context,
+                                                      item,
+                                                    ),
+                                                onDeletePlan: () =>
+                                                    _confirmDeletePlan(
+                                                      context,
+                                                      filteredPlans[index],
+                                                    ),
+                                                onTogglePaid: (id, value) =>
+                                                    widget.controller
+                                                        .togglePaid(id, value),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                             ),
                           ],
                         ],
@@ -222,6 +401,16 @@ class DebtListPage extends StatelessWidget {
       },
     );
   }
+}
+
+String _filterLabel(_DebtFilter filter) {
+  return switch (filter) {
+    _DebtFilter.all => 'Semua',
+    _DebtFilter.active => 'Aktif',
+    _DebtFilter.dueSoon => 'Jatuh dekat',
+    _DebtFilter.overdue => 'Terlambat',
+    _DebtFilter.paid => 'Lunas',
+  };
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -665,6 +854,100 @@ class _Pill extends StatelessWidget {
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: foregroundColor ?? colorScheme.onSecondaryContainer,
           fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _AnimatedPlanCard extends StatelessWidget {
+  const _AnimatedPlanCard({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = Duration(milliseconds: 220 + (index * 40).clamp(0, 240));
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, animatedChild) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 18),
+            child: animatedChild,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _FilteredEmptyState extends StatelessWidget {
+  const _FilteredEmptyState({
+    super.key,
+    required this.hasSearch,
+    required this.onClearSearch,
+  });
+
+  final bool hasSearch;
+  final VoidCallback onClearSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: colorScheme.secondary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Icon(
+                hasSearch
+                    ? Icons.search_off_rounded
+                    : Icons.filter_alt_off_rounded,
+                color: colorScheme.secondary,
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              hasSearch
+                  ? 'Tidak ada hasil yang cocok'
+                  : 'Belum ada pinjaman di filter ini',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasSearch
+                  ? 'Coba kata kunci lain atau hapus pencarian untuk melihat semua data.'
+                  : 'Pilih filter lain untuk melihat kelompok cicilan yang tersedia.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (hasSearch) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onClearSearch,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Reset pencarian'),
+              ),
+            ],
+          ],
         ),
       ),
     );

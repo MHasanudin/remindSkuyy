@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color _seedColor = Color(0xFF6D5EF9);
+  static const Color _seedColor = Color(0xFF6457F6);
+  static const Color _lightPrimary = Color(0xFF5F52F5);
+  static const Color _darkPrimary = Color(0xFFACA2FF);
+  static const Color _lightSecondary = Color(0xFF11B6C5);
+  static const Color _darkSecondary = Color(0xFF7BE8E0);
+  static const Color _lightTertiary = Color(0xFFFFB358);
+  static const Color _darkTertiary = Color(0xFFFFCF84);
 
   static ThemeData light() => _buildTheme(Brightness.light);
 
@@ -16,10 +22,22 @@ class AppTheme {
           seedColor: _seedColor,
           brightness: brightness,
         ).copyWith(
-          primary: isDark ? const Color(0xFFA89BFF) : const Color(0xFF5B4CF0),
+          primary: isDark ? _darkPrimary : _lightPrimary,
           onPrimary: Colors.white,
-          secondary: isDark ? const Color(0xFF7DE3D6) : const Color(0xFF0FA39A),
-          tertiary: isDark ? const Color(0xFFFFC778) : const Color(0xFFF59E0B),
+          primaryContainer: isDark
+              ? const Color(0xFF2A225E)
+              : const Color(0xFFE7E3FF),
+          onPrimaryContainer: isDark
+              ? const Color(0xFFE6E2FF)
+              : const Color(0xFF1F145A),
+          secondary: isDark ? _darkSecondary : _lightSecondary,
+          secondaryContainer: isDark
+              ? const Color(0xFF143B40)
+              : const Color(0xFFD8F8F5),
+          tertiary: isDark ? _darkTertiary : _lightTertiary,
+          tertiaryContainer: isDark
+              ? const Color(0xFF4E3210)
+              : const Color(0xFFFFE7C8),
           surface: isDark ? const Color(0xFF171A24) : Colors.white,
           surfaceContainerLowest: isDark
               ? const Color(0xFF0B1020)
@@ -126,6 +144,37 @@ class AppTheme {
           );
         }),
         indicatorColor: scheme.primary.withValues(alpha: isDark ? 0.24 : 0.12),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        circularTrackColor: scheme.surfaceContainerHighest,
+        linearTrackColor: scheme.surfaceContainerHighest,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          padding: const MaterialStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+          ),
+          side: MaterialStatePropertyAll(
+            BorderSide(color: scheme.outlineVariant),
+          ),
+          shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          backgroundColor: MaterialStateProperty.resolveWith((states) {
+            if (states.contains(MaterialState.selected)) {
+              return scheme.primary.withValues(alpha: isDark ? 0.26 : 0.10);
+            }
+            return scheme.surface;
+          }),
+          foregroundColor: MaterialStateProperty.resolveWith((states) {
+            if (states.contains(MaterialState.selected)) {
+              return scheme.primary;
+            }
+            return scheme.onSurfaceVariant;
+          }),
+          textStyle: MaterialStatePropertyAll(textTheme.labelLarge),
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 0,

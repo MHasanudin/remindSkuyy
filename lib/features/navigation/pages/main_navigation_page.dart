@@ -5,9 +5,16 @@ import 'package:remindskuyy/features/home/pages/home_page.dart';
 import 'package:remindskuyy/features/settings/pages/settings_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key, required this.controller});
+  const MainNavigationPage({
+    super.key,
+    required this.controller,
+    required this.themeMode,
+    required this.onThemeModeChanged,
+  });
 
   final DebtController controller;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
 
   @override
   State<MainNavigationPage> createState() => _MainNavigationPageState();
@@ -15,24 +22,56 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int _selectedIndex = 0;
+  late final PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToPage(int index) {
+    if (_selectedIndex == index) {
+      return;
+    }
+
+    setState(() => _selectedIndex = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final pages = [
-      HomePage(
-        controller: widget.controller,
-        onOpenDebts: () {
-          setState(() => _selectedIndex = 1);
-        },
-      ),
+      HomePage(controller: widget.controller, onOpenDebts: () => _goToPage(1)),
       DebtListPage(controller: widget.controller),
-      const SettingsPage(),
+      SettingsPage(
+        themeMode: widget.themeMode,
+        onThemeModeChanged: widget.onThemeModeChanged,
+      ),
     ];
 
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _selectedIndex, children: pages),
+      body: PageView(
+        controller: _pageController,
+        onPageChanged: (index) {
+          if (_selectedIndex != index) {
+            setState(() => _selectedIndex = index);
+          }
+        },
+        children: pages,
+      ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: DecoratedBox(
@@ -54,9 +93,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             borderRadius: BorderRadius.circular(28),
             child: NavigationBar(
               selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) {
-                setState(() => _selectedIndex = index);
-              },
+              onDestinationSelected: _goToPage,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
