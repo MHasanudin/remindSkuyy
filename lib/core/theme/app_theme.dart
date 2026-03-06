@@ -91,6 +91,11 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: textTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: scheme.primary,
+        selectionColor: scheme.primary.withValues(alpha: 0.22),
+        selectionHandleColor: scheme.primary,
+      ),
       scaffoldBackgroundColor: scheme.surfaceContainerLowest,
       canvasColor: scheme.surfaceContainerLowest,
       splashFactory: InkSparkle.splashFactory,
@@ -114,6 +119,75 @@ class AppTheme {
             color: scheme.outlineVariant.withValues(
               alpha: isDark ? 0.80 : 0.90,
             ),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: MaterialStatePropertyAll(scheme.surface),
+          surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
+          shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          side: MaterialStatePropertyAll(
+            BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9)),
+          ),
+          padding: const MaterialStatePropertyAll(
+            EdgeInsets.symmetric(vertical: 8),
+          ),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+        menuStyle: MenuStyle(
+          backgroundColor: MaterialStatePropertyAll(scheme.surface),
+          surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
+          shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          ),
+          side: MaterialStatePropertyAll(
+            BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9)),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: isDark ? scheme.surfaceContainerLow : scheme.surface,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 18,
+          ),
+          labelStyle: textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+          hintStyle: textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(20),
+            borderSide: BorderSide(color: scheme.outlineVariant),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(20),
+            borderSide: BorderSide(color: scheme.outlineVariant),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(20),
+            borderSide: BorderSide(color: scheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -279,6 +353,41 @@ class AppTheme {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: scheme.primary,
+        headerForegroundColor: scheme.onPrimary,
+        dayForegroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return scheme.onPrimary;
+          }
+          if (states.contains(MaterialState.disabled)) {
+            return scheme.onSurfaceVariant.withValues(alpha: 0.4);
+          }
+          return scheme.onSurface;
+        }),
+        dayBackgroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return scheme.primary;
+          }
+          return null;
+        }),
+        todayForegroundColor: MaterialStatePropertyAll(scheme.primary),
+        todayBorder: BorderSide(color: scheme.primary),
+        yearForegroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return scheme.onPrimary;
+          }
+          return scheme.onSurface;
+        }),
+        yearBackgroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return scheme.primary;
+          }
+          return null;
+        }),
       ),
     );
   }

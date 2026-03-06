@@ -242,6 +242,9 @@ class _DebtListPageState extends State<DebtListPage> {
             : screenWidth >= 700
             ? 20.0
             : 12.0;
+        final bottomNavigationClearance =
+            MediaQuery.paddingOf(context).bottom + 108;
+        final contentBottomPadding = bottomNavigationClearance + 34;
         final contentMaxWidth = screenWidth >= 1280
             ? 1000.0
             : screenWidth >= 900
@@ -293,10 +296,14 @@ class _DebtListPageState extends State<DebtListPage> {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _openForm(context),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Tambah Reminder'),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: Padding(
+            padding: EdgeInsets.only(bottom: bottomNavigationClearance),
+            child: FloatingActionButton.extended(
+              onPressed: () => _openForm(context),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah Reminder'),
+            ),
           ),
           body: SafeArea(
             child: Center(
@@ -304,240 +311,308 @@ class _DebtListPageState extends State<DebtListPage> {
                 constraints: BoxConstraints(maxWidth: contentMaxWidth),
                 child: widget.controller.isLoading
                     ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          horizontalPadding,
-                          10,
-                          horizontalPadding,
-                          110,
-                        ),
-                        children: [
-                          _SummaryCard(
-                            controller: widget.controller,
-                            totalPlans: plans.length,
-                          ),
-                          const SizedBox(height: 16),
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(18),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Cari & filter cepat',
-                                    style: textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _searchController,
-                                    decoration: InputDecoration(
-                                      hintText:
-                                          'Cari nama tagihan, platform, atau catatan',
-                                      prefixIcon: const Icon(
-                                        Icons.search_rounded,
-                                      ),
-                                      suffixIcon: hasSearch
-                                          ? IconButton(
-                                              onPressed:
-                                                  _searchController.clear,
-                                              icon: const Icon(
-                                                Icons.close_rounded,
-                                              ),
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child:
-                                            DropdownButtonFormField<_DebtSort>(
-                                              initialValue: _selectedSort,
-                                              decoration: const InputDecoration(
-                                                labelText: 'Urutkan',
-                                              ),
-                                              items: _DebtSort.values
-                                                  .map(
-                                                    (sort) => DropdownMenuItem(
-                                                      value: sort,
-                                                      child: Text(
-                                                        _sortLabel(sort),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                              onChanged: (value) {
-                                                if (value == null) {
-                                                  return;
-                                                }
-                                                setState(() {
-                                                  _selectedSort = value;
-                                                });
-                                              },
-                                            ),
-                                      ),
-                                      if (hasAdvancedFilters) ...[
-                                        const SizedBox(width: 12),
-                                        IconButton.filledTonal(
-                                          onPressed: _resetAdvancedFilters,
-                                          icon: const Icon(
-                                            Icons.restart_alt_rounded,
-                                          ),
-                                          tooltip: 'Reset filter',
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  if (platformOptions.isNotEmpty) ...[
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      'Platform',
-                                      style: textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: Row(
-                                        children: [
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 8,
-                                            ),
-                                            child: ChoiceChip(
-                                              label: const Text(
-                                                'Semua platform',
-                                              ),
-                                              selected:
-                                                  _selectedPlatform == null,
-                                              onSelected: (_) {
-                                                setState(() {
-                                                  _selectedPlatform = null;
-                                                });
-                                              },
-                                            ),
-                                          ),
-                                          for (final platform
-                                              in platformOptions)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                right: 8,
-                                              ),
-                                              child: ChoiceChip(
-                                                label: Text(platform),
-                                                selected:
-                                                    _selectedPlatform ==
-                                                    platform,
-                                                onSelected: (_) {
-                                                  setState(() {
-                                                    _selectedPlatform =
-                                                        platform;
-                                                  });
-                                                },
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 14),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final filter in _DebtFilter.values)
-                                        ChoiceChip(
-                                          label: Text(
-                                            '${_filterLabel(filter)} (${_countForFilter(plans, filter)})',
-                                          ),
-                                          selected: _selectedFilter == filter,
-                                          onSelected: (_) {
-                                            setState(() {
-                                              _selectedFilter = filter;
-                                            });
-                                          },
-                                        ),
-                                    ],
-                                  ),
-                                ],
+                    : CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              10,
+                              horizontalPadding,
+                              0,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _SummaryCard(
+                                controller: widget.controller,
+                                totalPlans: plans.length,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          if (plans.isEmpty)
-                            const _EmptyState()
-                          else ...[
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Daftar pinjaman aktif',
-                                    style: textTheme.titleLarge,
-                                  ),
-                                ),
-                                Text(
-                                  '${filteredPlans.length} hasil',
-                                  style: textTheme.labelLarge?.copyWith(
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                              ],
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              16,
+                              horizontalPadding,
+                              0,
                             ),
-                            const SizedBox(height: 12),
-                            AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 260),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              child: filteredPlans.isEmpty
-                                  ? _FilteredEmptyState(
-                                      key: ValueKey(
-                                        'empty_${_selectedFilter.name}_${_searchController.text}',
+                            sliver: SliverToBoxAdapter(
+                              child: Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(18),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Cari & filter cepat',
+                                        style: textTheme.titleMedium,
                                       ),
-                                      hasSearch: hasSearch,
-                                      onClearSearch: _searchController.clear,
-                                    )
-                                  : Column(
-                                      key: ValueKey(
-                                        'list_${_selectedFilter.name}_${_searchController.text}_${filteredPlans.length}',
-                                      ),
-                                      children: [
-                                        for (
-                                          var index = 0;
-                                          index < filteredPlans.length;
-                                          index++
-                                        )
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 12,
-                                            ),
-                                            child: _AnimatedPlanCard(
-                                              index: index,
-                                              child: _DebtPlanCard(
-                                                plan: filteredPlans[index],
-                                                onEditInstallment: (item) =>
-                                                    _openForm(
-                                                      context,
-                                                      item: item,
-                                                    ),
-                                                onDeleteInstallment: (item) =>
-                                                    _confirmDelete(
-                                                      context,
-                                                      item,
-                                                    ),
-                                                onDeletePlan: () =>
-                                                    _confirmDeletePlan(
-                                                      context,
-                                                      filteredPlans[index],
-                                                    ),
-                                                onTogglePaid: (id, value) =>
-                                                    widget.controller
-                                                        .togglePaid(id, value),
-                                              ),
-                                            ),
+                                      const SizedBox(height: 12),
+                                      TextField(
+                                        controller: _searchController,
+                                        decoration: InputDecoration(
+                                          hintText:
+                                              'Cari nama tagihan, platform, atau catatan',
+                                          prefixIcon: const Icon(
+                                            Icons.search_rounded,
                                           ),
+                                          suffixIcon: hasSearch
+                                              ? IconButton(
+                                                  onPressed:
+                                                      _searchController.clear,
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child:
+                                                DropdownButtonFormField<
+                                                  _DebtSort
+                                                >(
+                                                  initialValue: _selectedSort,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                        labelText: 'Urutkan',
+                                                      ),
+                                                  items: _DebtSort.values
+                                                      .map(
+                                                        (sort) =>
+                                                            DropdownMenuItem(
+                                                              value: sort,
+                                                              child: Text(
+                                                                _sortLabel(
+                                                                  sort,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                      )
+                                                      .toList(),
+                                                  onChanged: (value) {
+                                                    if (value == null) {
+                                                      return;
+                                                    }
+                                                    setState(() {
+                                                      _selectedSort = value;
+                                                    });
+                                                  },
+                                                ),
+                                          ),
+                                          if (hasAdvancedFilters) ...[
+                                            const SizedBox(width: 12),
+                                            IconButton.filledTonal(
+                                              onPressed: _resetAdvancedFilters,
+                                              icon: const Icon(
+                                                Icons.restart_alt_rounded,
+                                              ),
+                                              tooltip: 'Reset filter',
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      if (platformOptions.isNotEmpty) ...[
+                                        const SizedBox(height: 14),
+                                        Text(
+                                          'Platform',
+                                          style: textTheme.titleSmall,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 8,
+                                                ),
+                                                child: ChoiceChip(
+                                                  label: const Text(
+                                                    'Semua platform',
+                                                  ),
+                                                  selected:
+                                                      _selectedPlatform == null,
+                                                  onSelected: (_) {
+                                                    setState(() {
+                                                      _selectedPlatform = null;
+                                                    });
+                                                  },
+                                                ),
+                                              ),
+                                              for (final platform
+                                                  in platformOptions)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        right: 8,
+                                                      ),
+                                                  child: ChoiceChip(
+                                                    label: Text(platform),
+                                                    selected:
+                                                        _selectedPlatform ==
+                                                        platform,
+                                                    onSelected: (_) {
+                                                      setState(() {
+                                                        _selectedPlatform =
+                                                            platform;
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
                                       ],
-                                    ),
+                                      const SizedBox(height: 14),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          for (final filter
+                                              in _DebtFilter.values)
+                                            ChoiceChip(
+                                              label: Text(
+                                                '${_filterLabel(filter)} (${_countForFilter(plans, filter)})',
+                                              ),
+                                              selected:
+                                                  _selectedFilter == filter,
+                                              onSelected: (_) {
+                                                setState(() {
+                                                  _selectedFilter = filter;
+                                                });
+                                              },
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
+                          ),
+                          SliverPersistentHeader(
+                            pinned: true,
+                            delegate: _StickyFilterHeaderDelegate(
+                              height: 78,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  horizontalPadding,
+                                  12,
+                                  horizontalPadding,
+                                  8,
+                                ),
+                                child: _StickyFilterBar(
+                                  selectedFilter: _selectedFilter,
+                                  selectedPlatform: _selectedPlatform,
+                                  resultCount: filteredPlans.length,
+                                  hasAdvancedFilters: hasAdvancedFilters,
+                                  onFilterSelected: (filter) {
+                                    setState(() {
+                                      _selectedFilter = filter;
+                                    });
+                                  },
+                                  onReset: _resetAdvancedFilters,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (plans.isEmpty)
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                horizontalPadding,
+                                8,
+                                horizontalPadding,
+                                contentBottomPadding,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: _EmptyState(
+                                  onCreate: () => _openForm(context),
+                                ),
+                              ),
+                            )
+                          else ...[
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                horizontalPadding,
+                                8,
+                                horizontalPadding,
+                                0,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Daftar pinjaman aktif',
+                                        style: textTheme.titleLarge,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${filteredPlans.length} hasil',
+                                      style: textTheme.labelLarge?.copyWith(
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 12),
+                            ),
+                            if (filteredPlans.isEmpty)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  horizontalPadding,
+                                  0,
+                                  horizontalPadding,
+                                  contentBottomPadding,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: _FilteredEmptyState(
+                                    key: ValueKey(
+                                      'empty_${_selectedFilter.name}_${_searchController.text}',
+                                    ),
+                                    hasSearch: hasSearch,
+                                    onClearSearch: _searchController.clear,
+                                  ),
+                                ),
+                              )
+                            else
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  horizontalPadding,
+                                  0,
+                                  horizontalPadding,
+                                  contentBottomPadding,
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: filteredPlans.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final plan = filteredPlans[index];
+                                    return _AnimatedPlanCard(
+                                      index: index,
+                                      child: _DebtPlanCard(
+                                        plan: plan,
+                                        onEditInstallment: (item) =>
+                                            _openForm(context, item: item),
+                                        onDeleteInstallment: (item) =>
+                                            _confirmDelete(context, item),
+                                        onDeletePlan: () =>
+                                            _confirmDeletePlan(context, plan),
+                                        onTogglePaid: (id, value) => widget
+                                            .controller
+                                            .togglePaid(id, value),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                           ],
                         ],
                       ),
@@ -909,84 +984,286 @@ class _InstallmentRow extends StatelessWidget {
         : Theme.of(context).colorScheme.tertiary;
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colorScheme.outlineVariant),
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: DismissDirection.horizontal,
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onEdit();
+          return false;
+        }
+        if (direction == DismissDirection.endToStart) {
+          onDelete();
+          return false;
+        }
+        return false;
+      },
+      background: _SwipeActionBackground(
+        alignment: Alignment.centerLeft,
+        color: colorScheme.primary,
+        icon: Icons.edit_rounded,
+        label: 'Edit cicilan',
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cicilan ${item.installmentNumber}/${item.tenorMonths}',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+      secondaryBackground: _SwipeActionBackground(
+        alignment: Alignment.centerRight,
+        color: colorScheme.error,
+        icon: Icons.delete_outline_rounded,
+        label: 'Hapus cicilan',
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cicilan ${item.installmentNumber}/${item.tenorMonths}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatRupiah(item.monthlyCost),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 4),
+                      Text(
+                        formatRupiah(item.monthlyCost),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                Switch.adaptive(value: item.isPaid, onChanged: onTogglePaid),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _Pill(
+                  text: statusText,
+                  foregroundColor: statusColor,
+                  backgroundColor: statusColor.withValues(alpha: 0.12),
+                ),
+                _Pill(text: 'Jatuh tempo ${formatDate(item.dueDate)}'),
+                _Pill(
+                  text: 'Geser untuk aksi',
+                  backgroundColor: colorScheme.primary.withValues(alpha: 0.10),
+                  foregroundColor: colorScheme.primary,
+                ),
+              ],
+            ),
+            if ((item.note ?? '').isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                item.note!,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              Switch.adaptive(value: item.isPaid, onChanged: onTogglePaid),
             ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _Pill(
-                text: statusText,
-                foregroundColor: statusColor,
-                backgroundColor: statusColor.withValues(alpha: 0.12),
-              ),
-              _Pill(text: 'Jatuh tempo ${formatDate(item.dueDate)}'),
-            ],
-          ),
-          if ((item.note ?? '').isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              item.note!,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: const Text('Hapus'),
+                  ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit'),
-                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StickyFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _StickyFilterHeaderDelegate({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return child;
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyFilterHeaderDelegate oldDelegate) {
+    return oldDelegate.height != height || oldDelegate.child != child;
+  }
+}
+
+class _StickyFilterBar extends StatelessWidget {
+  const _StickyFilterBar({
+    required this.selectedFilter,
+    required this.selectedPlatform,
+    required this.resultCount,
+    required this.hasAdvancedFilters,
+    required this.onFilterSelected,
+    required this.onReset,
+  });
+
+  final _DebtFilter selectedFilter;
+  final String? selectedPlatform;
+  final int resultCount;
+  final bool hasAdvancedFilters;
+  final ValueChanged<_DebtFilter> onFilterSelected;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colorScheme.surface.withValues(alpha: 0.96),
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: colorScheme.outlineVariant),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(999),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onDelete,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Hapus'),
-                ),
+              child: Text(
+                '$resultCount hasil',
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: colorScheme.primary),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final filter in _DebtFilter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(_filterLabel(filter)),
+                        selected: selectedFilter == filter,
+                        onSelected: (_) => onFilterSelected(filter),
+                      ),
+                    ),
+                  if (selectedPlatform != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Chip(
+                        avatar: const Icon(Icons.storefront_outlined, size: 16),
+                        label: Text(selectedPlatform!),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (hasAdvancedFilters) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: onReset,
+                tooltip: 'Reset filter',
+                icon: const Icon(Icons.restart_alt_rounded),
               ),
             ],
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeActionBackground extends StatelessWidget {
+  const _SwipeActionBackground({
+    required this.alignment,
+    required this.color,
+    required this.icon,
+    required this.label,
+  });
+
+  final Alignment alignment;
+  final Color color;
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      alignment: alignment,
+      child: Row(
+        mainAxisAlignment: alignment == Alignment.centerLeft
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.end,
+        children: [
+          if (alignment == Alignment.centerRight)
+            Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: Colors.white),
+            ),
+          if (alignment == Alignment.centerRight) const SizedBox(width: 8),
+          Icon(icon, color: Colors.white),
+          if (alignment == Alignment.centerLeft) const SizedBox(width: 8),
+          if (alignment == Alignment.centerLeft)
+            Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: Colors.white),
+            ),
         ],
       ),
     );
@@ -1266,7 +1543,9 @@ class _GroupedDebtPlan {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({required this.onCreate});
+
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -1303,9 +1582,75 @@ class _EmptyState extends StatelessWidget {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Checklist awal',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 10),
+                  const _ChecklistItem(
+                    icon: Icons.storefront_outlined,
+                    text: 'Pilih platform pinjaman yang sesuai',
+                  ),
+                  const SizedBox(height: 8),
+                  const _ChecklistItem(
+                    icon: Icons.payments_outlined,
+                    text: 'Masukkan nominal cicilan per bulan',
+                  ),
+                  const SizedBox(height: 8),
+                  const _ChecklistItem(
+                    icon: Icons.event_available_outlined,
+                    text: 'Atur tanggal pinjam dan tenor',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: const Text('Tambah reminder pertama'),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ChecklistItem extends StatelessWidget {
+  const _ChecklistItem({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: colorScheme.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

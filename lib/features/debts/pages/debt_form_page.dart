@@ -243,6 +243,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
                               const SizedBox(height: 14),
                               DropdownButtonFormField<String>(
                                 initialValue: _platform,
+                                dropdownColor: colorScheme.surface,
+                                iconEnabledColor: colorScheme.onSurfaceVariant,
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(color: colorScheme.onSurface),
+                                borderRadius: BorderRadius.circular(20),
                                 decoration: const InputDecoration(
                                   labelText: 'Platform',
                                 ),
@@ -250,7 +255,15 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     .map(
                                       (platform) => DropdownMenuItem<String>(
                                         value: platform,
-                                        child: Text(platform),
+                                        child: Text(
+                                          platform,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyLarge
+                                              ?.copyWith(
+                                                color: colorScheme.onSurface,
+                                              ),
+                                        ),
                                       ),
                                     )
                                     .toList(),

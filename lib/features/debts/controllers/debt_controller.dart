@@ -15,9 +15,15 @@ class DebtController extends ChangeNotifier {
 
   bool _isLoading = true;
   List<DebtItem> _debts = [];
+  bool _dailySummaryEnabled = false;
+  bool _weeklySummaryEnabled = false;
+  DateTime? _lastBackupAt;
 
   bool get isLoading => _isLoading;
   List<DebtItem> get debts => List.unmodifiable(_debts);
+  bool get dailySummaryEnabled => _dailySummaryEnabled;
+  bool get weeklySummaryEnabled => _weeklySummaryEnabled;
+  DateTime? get lastBackupAt => _lastBackupAt;
 
   int get unpaidCount => _debts.where((item) => !item.isPaid).length;
 
@@ -38,6 +44,9 @@ class DebtController extends ChangeNotifier {
 
     await _notificationService.initialize();
     _debts = await _repository.getAll();
+    _dailySummaryEnabled = await _notificationService.isDailySummaryEnabled();
+    _weeklySummaryEnabled = await _notificationService.isWeeklySummaryEnabled();
+    _lastBackupAt = await _repository.getLastBackupAt();
     _sortDebts();
 
     _isLoading = false;
@@ -118,6 +127,49 @@ class DebtController extends ChangeNotifier {
 
   Future<void> _persist() async {
     await _repository.saveAll(_debts);
+    _lastBackupAt = await _repository.getLastBackupAt();
+  }
+
+  Future<String> exportJson() async {
+    return _repository.exportJson(_debts);
+  }
+
+  Future<void> importJson(String rawJson) async {
+    _debts = await _repository.importJson(rawJson);
+    _sortDebts();
+    _lastBackupAt = await _repository.getLastBackupAt();
+    notifyListeners();
+    await _notificationService.rescheduleAll(
+      _debts.where((item) => !item.isPaid).toList(),
+    );
+  }
+
+  Future<bool> restoreBackup() async {
+    final hasBackup = await _repository.hasBackup();
+    if (!hasBackup) {
+      return false;
+    }
+
+    _debts = await _repository.restoreBackup();
+    _sortDebts();
+    _lastBackupAt = await _repository.getLastBackupAt();
+    notifyListeners();
+    await _notificationService.rescheduleAll(
+      _debts.where((item) => !item.isPaid).toList(),
+    );
+    return true;
+  }
+
+  Future<void> setDailySummaryEnabled(bool enabled) async {
+    _dailySummaryEnabled = enabled;
+    notifyListeners();
+    await _notificationService.setDailySummaryEnabled(enabled, _debts);
+  }
+
+  Future<void> setWeeklySummaryEnabled(bool enabled) async {
+    _weeklySummaryEnabled = enabled;
+    notifyListeners();
+    await _notificationService.setWeeklySummaryEnabled(enabled, _debts);
   }
 
   void _sortDebts() {

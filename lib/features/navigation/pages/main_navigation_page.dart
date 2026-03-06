@@ -56,6 +56,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       HomePage(controller: widget.controller, onOpenDebts: () => _goToPage(1)),
       DebtListPage(controller: widget.controller),
       SettingsPage(
+        controller: widget.controller,
         themeMode: widget.themeMode,
         onThemeModeChanged: widget.onThemeModeChanged,
       ),

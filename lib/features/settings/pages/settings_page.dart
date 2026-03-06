@@ -1,264 +1,527 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
-class SettingsPage extends StatelessWidget {
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/utils/formatters.dart';
+import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
+
+class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
+    required this.controller,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
 
+  final DebtController controller;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  bool _isBusy = false;
+
+  Future<void> _exportJson() async {
+    setState(() => _isBusy = true);
+    try {
+      final jsonString = await widget.controller.exportJson();
+      final location = await getSaveLocation(
+        suggestedName:
+            'remindskuyy-backup-${DateTime.now().toIso8601String().split('T').first}.json',
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+
+      if (location == null) {
+        return;
+      }
+
+      final file = XFile.fromData(
+        Uint8List.fromList(utf8.encode(jsonString)),
+        mimeType: 'application/json',
+        name: location.path.split('/').last,
+      );
+      await file.saveTo(location.path);
+      _showMessage('Backup JSON berhasil disimpan.');
+    } catch (_) {
+      _showMessage('Gagal mengekspor data.');
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  Future<void> _importJson() async {
+    setState(() => _isBusy = true);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (file == null) {
+        return;
+      }
+
+      final content = await file.readAsString();
+      await widget.controller.importJson(content);
+      _showMessage('Import data berhasil.');
+    } on FormatException {
+      _showMessage('File JSON tidak valid.');
+    } catch (_) {
+      _showMessage('Gagal mengimpor data.');
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    setState(() => _isBusy = true);
+    try {
+      final restored = await widget.controller.restoreBackup();
+      _showMessage(
+        restored
+            ? 'Backup lokal berhasil dipulihkan.'
+            : 'Belum ada backup lokal.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(32),
-                gradient: LinearGradient(
-                  colors: [
-                    colorScheme.surface,
-                    colorScheme.primary.withValues(alpha: 0.08),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(color: colorScheme.outlineVariant),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Icon(Icons.tune_rounded, color: colorScheme.primary),
-                  ),
-                  const SizedBox(height: 18),
-                  Text('Pengaturan & Info', style: textTheme.headlineSmall),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tampilan baru dibuat lebih bersih, modern, dan nyaman dipakai untuk cek cicilan harian.',
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final lastBackupAt = widget.controller.lastBackupAt;
+
+        return Scaffold(
+          body: SafeArea(
+            child: Stack(
+              children: [
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                   children: [
-                    Text('Tampilan aplikasi', style: textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Pilih mode tema yang paling nyaman dipakai. Perubahan langsung diterapkan ke seluruh aplikasi.',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SegmentedButton<ThemeMode>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.system,
-                          icon: Icon(Icons.devices_outlined),
-                          label: Text('Sistem'),
-                        ),
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.light,
-                          icon: Icon(Icons.light_mode_outlined),
-                          label: Text('Terang'),
-                        ),
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.dark,
-                          icon: Icon(Icons.dark_mode_outlined),
-                          label: Text('Gelap'),
-                        ),
-                      ],
-                      selected: <ThemeMode>{themeMode},
-                      onSelectionChanged: (selection) {
-                        onThemeModeChanged(selection.first);
-                      },
-                    ),
-                    const SizedBox(height: 16),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(32),
+                        gradient: LinearGradient(
+                          colors: [
+                            colorScheme.surface,
+                            colorScheme.primary.withValues(alpha: 0.08),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 44,
-                            height: 44,
+                            width: 56,
+                            height: 56,
                             decoration: BoxDecoration(
                               color: colorScheme.primary.withValues(
-                                alpha: 0.14,
+                                alpha: 0.12,
                               ),
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(18),
                             ),
                             child: Icon(
-                              _themeModeIcon(themeMode),
+                              Icons.tune_rounded,
                               color: colorScheme.primary,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Mode aktif: ${_themeModeLabel(themeMode)}',
-                                  style: textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  themeMode == ThemeMode.system
-                                      ? 'Aplikasi akan mengikuti pengaturan perangkat.'
-                                      : 'Tema dipaksa ke mode ${_themeModeLabel(themeMode).toLowerCase()}.',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(height: 18),
+                          Text(
+                            'Pengaturan & Info',
+                            style: textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Tampilan baru dibuat lebih bersih, modern, dan nyaman dipakai untuk cek cicilan harian.',
+                            style: textTheme.bodyLarge?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Warna brand', style: textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Palet RemindSkuyy sekarang lebih khas: ungu untuk fokus utama, teal untuk status aman, dan amber untuk penekanan penting.',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tampilan aplikasi',
+                              style: textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Pilih mode tema yang paling nyaman dipakai. Perubahan langsung diterapkan ke seluruh aplikasi.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            SegmentedButton<ThemeMode>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.system,
+                                  icon: Icon(Icons.devices_outlined),
+                                  label: Text('Sistem'),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.light,
+                                  icon: Icon(Icons.light_mode_outlined),
+                                  label: Text('Terang'),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.dark,
+                                  icon: Icon(Icons.dark_mode_outlined),
+                                  label: Text('Gelap'),
+                                ),
+                              ],
+                              selected: <ThemeMode>{widget.themeMode},
+                              onSelectionChanged: (selection) {
+                                widget.onThemeModeChanged(selection.first);
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primary.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Icon(
+                                      _themeModeIcon(widget.themeMode),
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Mode aktif: ${_themeModeLabel(widget.themeMode)}',
+                                          style: textTheme.titleSmall,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          widget.themeMode == ThemeMode.system
+                                              ? 'Aplikasi akan mengikuti pengaturan perangkat.'
+                                              : 'Tema dipaksa ke mode ${_themeModeLabel(widget.themeMode).toLowerCase()}.',
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        _BrandTone(
-                          label: 'Primary',
-                          color: colorScheme.primary,
-                          onColor: colorScheme.onPrimary,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Data & backup', style: textTheme.titleMedium),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Ekspor atau impor data cicilan dalam format JSON, lalu pulihkan backup lokal kapan saja.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 12,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: _isBusy ? null : _exportJson,
+                                  icon: const Icon(Icons.upload_file_outlined),
+                                  label: const Text('Export JSON'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _isBusy ? null : _importJson,
+                                  icon: const Icon(Icons.download_rounded),
+                                  label: const Text('Import JSON'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _isBusy ? null : _restoreBackup,
+                                  icon: const Icon(Icons.restore_rounded),
+                                  label: const Text('Pulihkan backup'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.secondary.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Icon(
+                                      Icons.shield_outlined,
+                                      color: colorScheme.secondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Backup lokal otomatis',
+                                          style: textTheme.titleSmall,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          lastBackupAt == null
+                                              ? 'Belum ada backup tersimpan.'
+                                              : 'Backup terakhir: ${formatDate(lastBackupAt)}',
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        _BrandTone(
-                          label: 'Secondary',
-                          color: colorScheme.secondary,
-                          onColor: colorScheme.onSecondary,
-                        ),
-                        _BrandTone(
-                          label: 'Accent',
-                          color: colorScheme.tertiary,
-                          onColor: colorScheme.onTertiary,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Column(
-                children: const [
-                  ListTile(
-                    leading: Icon(Icons.notifications_active_outlined),
-                    title: Text('Notifikasi otomatis'),
-                    subtitle: Text(
-                      'Reminder jatuh tempo akan dijadwalkan dari data cicilan aktif.',
-                    ),
-                  ),
-                  Divider(),
-                  ListTile(
-                    leading: Icon(Icons.palette_outlined),
-                    title: Text('Tema adaptif'),
-                    subtitle: Text(
-                      'Aplikasi mengikuti mode terang atau gelap perangkat secara otomatis.',
-                    ),
-                  ),
-                  Divider(),
-                  ListTile(
-                    leading: Icon(Icons.shield_outlined),
-                    title: Text('Fokus pada UX'),
-                    subtitle: Text(
-                      'Layout, kartu, dan navigasi dibuat lebih ringkas agar cepat dipahami.',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Tentang aplikasi', style: textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    Text(
-                      'RemindSkuyy membantu mencatat pinjaman, memantau status cicilan, dan menjaga pengingat jatuh tempo tetap rapi dalam satu tempat.',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Ringkasan notifikasi',
+                              style: textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Aktifkan pengingat ringkas harian atau mingguan agar kondisi cicilan tetap terpantau.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              value: widget.controller.dailySummaryEnabled,
+                              onChanged: _isBusy
+                                  ? null
+                                  : (value) => widget.controller
+                                        .setDailySummaryEnabled(value),
+                              title: const Text('Ringkasan harian'),
+                              subtitle: const Text(
+                                'Dikirim setiap pagi sekitar pukul 07:00.',
+                              ),
+                            ),
+                            const Divider(),
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              value: widget.controller.weeklySummaryEnabled,
+                              onChanged: _isBusy
+                                  ? null
+                                  : (value) => widget.controller
+                                        .setWeeklySummaryEnabled(value),
+                              title: const Text('Ringkasan mingguan'),
+                              subtitle: const Text(
+                                'Dikirim setiap Senin sekitar pukul 08:00.',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(16),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Warna brand', style: textTheme.titleMedium),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Palet RemindSkuyy sekarang lebih khas: ungu untuk fokus utama, teal untuk status aman, dan amber untuk penekanan penting.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _BrandTone(
+                                  label: 'Primary',
+                                  color: colorScheme.primary,
+                                  onColor: colorScheme.onPrimary,
+                                ),
+                                _BrandTone(
+                                  label: 'Secondary',
+                                  color: colorScheme.secondary,
+                                  onColor: colorScheme.onSecondary,
+                                ),
+                                _BrandTone(
+                                  label: 'Accent',
+                                  color: colorScheme.tertiary,
+                                  onColor: colorScheme.onTertiary,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Text(
-                        'Versi 1.0.0',
-                        style: textTheme.labelLarge?.copyWith(
-                          color: colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Column(
+                        children: const [
+                          ListTile(
+                            leading: Icon(Icons.notifications_active_outlined),
+                            title: Text('Notifikasi otomatis'),
+                            subtitle: Text(
+                              'Reminder jatuh tempo akan dijadwalkan dari data cicilan aktif.',
+                            ),
+                          ),
+                          Divider(),
+                          ListTile(
+                            leading: Icon(Icons.palette_outlined),
+                            title: Text('Tema adaptif'),
+                            subtitle: Text(
+                              'Aplikasi mengikuti mode terang atau gelap perangkat secara otomatis.',
+                            ),
+                          ),
+                          Divider(),
+                          ListTile(
+                            leading: Icon(Icons.shield_outlined),
+                            title: Text('Fokus pada UX'),
+                            subtitle: Text(
+                              'Layout, kartu, dan navigasi dibuat lebih ringkas agar cepat dipahami.',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tentang aplikasi',
+                              style: textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'RemindSkuyy membantu mencatat pinjaman, memantau status cicilan, dan menjaga pengingat jatuh tempo tetap rapi dalam satu tempat.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Text(
+                                'Versi 1.0.0',
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
+                if (_isBusy)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

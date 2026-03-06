@@ -31,6 +31,8 @@ class HomePage extends StatelessWidget {
             .where((item) => !item.isPaid)
             .fold<double>(0, (sum, item) => sum + item.monthlyCost);
         final completionRate = totalData == 0 ? 0.0 : paidCount / totalData;
+        final platformBreakdown = _buildPlatformBreakdown(debts);
+        final monthlyTrend = _buildMonthlyTrend(debts);
         final upcomingItems = debts
             .where((item) => !item.isPaid)
             .take(3)
@@ -179,6 +181,24 @@ class HomePage extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 20),
+                if (totalData == 0)
+                  _RevealOnBuild(
+                    delay: 220,
+                    child: _GettingStartedCard(onOpenDebts: onOpenDebts),
+                  )
+                else
+                  _RevealOnBuild(
+                    delay: 220,
+                    child: _MonthlyTrendCard(monthlyTrend: monthlyTrend),
+                  ),
+                const SizedBox(height: 20),
+                _RevealOnBuild(
+                  delay: 260,
+                  child: _PlatformInsightCard(
+                    platformBreakdown: platformBreakdown,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 _RevealOnBuild(
@@ -493,6 +513,507 @@ class _UpcomingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PlatformInsightCard extends StatelessWidget {
+  const _PlatformInsightCard({required this.platformBreakdown});
+
+  final List<_PlatformInsight> platformBreakdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.bar_chart_rounded,
+                    color: colorScheme.secondary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Statistik per platform',
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (platformBreakdown.isEmpty)
+              Text(
+                'Belum ada data aktif untuk dianalisis per platform.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              )
+            else ...[
+              Text(
+                'Lihat platform mana yang paling besar kontribusi tagihan aktifnya.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...platformBreakdown.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _PlatformBar(item: item),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthlyTrendCard extends StatelessWidget {
+  const _MonthlyTrendCard({required this.monthlyTrend});
+
+  final List<_MonthlyTrendPoint> monthlyTrend;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final maxAmount = monthlyTrend.isEmpty
+        ? 0.0
+        : monthlyTrend
+              .map((item) => item.amount)
+              .reduce((a, b) => a > b ? a : b);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.show_chart_rounded,
+                    color: colorScheme.tertiary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Proyeksi 6 bulan', style: textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Prediksi tagihan aktif berdasarkan jatuh tempo terdekat.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            if (monthlyTrend.isEmpty)
+              Text(
+                'Belum ada data jatuh tempo aktif untuk ditampilkan di grafik.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final point in monthlyTrend)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _TrendBar(point: point, maxAmount: maxAmount),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrendBar extends StatelessWidget {
+  const _TrendBar({required this.point, required this.maxAmount});
+
+  final _MonthlyTrendPoint point;
+  final double maxAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final ratio = maxAmount <= 0
+        ? 0.0
+        : (point.amount / maxAmount).clamp(0.0, 1.0);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          point.amount <= 0 ? '-' : formatRupiah(point.amount),
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 10),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: ratio),
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, _) {
+            return Container(
+              height: 120,
+              alignment: Alignment.bottomCenter,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Container(
+                height: 20 + (90 * value),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [colorScheme.primary, colorScheme.tertiary],
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Text(point.label, style: Theme.of(context).textTheme.labelMedium),
+      ],
+    );
+  }
+}
+
+class _GettingStartedCard extends StatelessWidget {
+  const _GettingStartedCard({required this.onOpenDebts});
+
+  final VoidCallback onOpenDebts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    Icons.rocket_launch_rounded,
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Mulai dalam 3 langkah',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const _GettingStartedStep(
+              number: '1',
+              title: 'Tambah pinjaman pertama',
+              subtitle:
+                  'Masukkan platform, nominal bulanan, dan tenor cicilan.',
+            ),
+            const SizedBox(height: 12),
+            const _GettingStartedStep(
+              number: '2',
+              title: 'Pantau jatuh tempo',
+              subtitle: 'Dashboard akan langsung menampilkan agenda terdekat.',
+            ),
+            const SizedBox(height: 12),
+            const _GettingStartedStep(
+              number: '3',
+              title: 'Tandai cicilan lunas',
+              subtitle: 'Progress dan statistik akan ikut ter-update otomatis.',
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onOpenDebts,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: const Text('Tambah data sekarang'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GettingStartedStep extends StatelessWidget {
+  const _GettingStartedStep({
+    required this.number,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String number;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colorScheme.secondary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            number,
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: colorScheme.secondary),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlatformBar extends StatelessWidget {
+  const _PlatformBar({required this.item});
+
+  final _PlatformInsight item;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.label,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            Text(
+              formatRupiah(item.amount),
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: colorScheme.primary),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: item.share,
+            minHeight: 10,
+            backgroundColor: colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.secondary),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${(item.share * 100).toStringAsFixed(0)}% dari tagihan aktif',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+List<_PlatformInsight> _buildPlatformBreakdown(List<DebtItem> debts) {
+  final activeDebts = debts.where((item) => !item.isPaid).toList();
+  if (activeDebts.isEmpty) {
+    return const [];
+  }
+
+  final grouped = <String, double>{};
+  for (final debt in activeDebts) {
+    final label = _resolvePlatformLabel(
+      debt.platform,
+      debt.note,
+      debt.debtorName,
+    );
+    grouped.update(
+      label,
+      (value) => value + debt.monthlyCost,
+      ifAbsent: () => debt.monthlyCost,
+    );
+  }
+
+  final total = grouped.values.fold<double>(0, (sum, value) => sum + value);
+  final list =
+      grouped.entries
+          .map(
+            (entry) => _PlatformInsight(
+              label: entry.key,
+              amount: entry.value,
+              share: total == 0 ? 0 : entry.value / total,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.amount.compareTo(a.amount));
+
+  return list.take(4).toList();
+}
+
+String _resolvePlatformLabel(String platform, String? note, String debtorName) {
+  final raw = platform.trim();
+  if (raw.isNotEmpty && raw.toLowerCase() != 'lainnya') {
+    return raw;
+  }
+
+  final text = '$debtorName ${note ?? ''}'.toLowerCase().replaceAll(' ', '');
+  if (text.contains('shoppee') || text.contains('shopee')) {
+    return text.contains('pinjam') ? 'Shopee Pinjam' : 'Shopee PayLater';
+  }
+  if (text.contains('gopay') || text.contains('gojek')) {
+    return text.contains('pinjam') ? 'GoPay Pinjam' : 'GoPay Later';
+  }
+  if (text.contains('seabank') || text.contains('sea')) {
+    return 'SeaBank';
+  }
+  if (text.contains('kredivo')) {
+    return 'Kredivo';
+  }
+  if (text.contains('akulaku')) {
+    return 'Akulaku';
+  }
+  return 'Lainnya';
+}
+
+class _PlatformInsight {
+  const _PlatformInsight({
+    required this.label,
+    required this.amount,
+    required this.share,
+  });
+
+  final String label;
+  final double amount;
+  final double share;
+}
+
+List<_MonthlyTrendPoint> _buildMonthlyTrend(List<DebtItem> debts) {
+  final now = DateTime.now();
+  final points = <_MonthlyTrendPoint>[];
+
+  for (var offset = 0; offset < 6; offset++) {
+    final monthDate = DateTime(now.year, now.month + offset, 1);
+    final total = debts
+        .where((item) {
+          return !item.isPaid &&
+              item.dueDate.year == monthDate.year &&
+              item.dueDate.month == monthDate.month;
+        })
+        .fold<double>(0, (sum, item) => sum + item.monthlyCost);
+
+    points.add(
+      _MonthlyTrendPoint(label: _shortMonth(monthDate), amount: total),
+    );
+  }
+
+  return points;
+}
+
+String _shortMonth(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  return months[date.month - 1];
+}
+
+class _MonthlyTrendPoint {
+  const _MonthlyTrendPoint({required this.label, required this.amount});
+
+  final String label;
+  final double amount;
 }
 
 class _RevealOnBuild extends StatelessWidget {
