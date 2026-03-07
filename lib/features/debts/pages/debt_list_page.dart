@@ -141,13 +141,94 @@ class _DebtListPageState extends State<DebtListPage> {
     }
   }
 
+  Future<void> _showQuickAmountEditor(
+    BuildContext context,
+    DebtItem item,
+  ) async {
+    final controller = TextEditingController(
+      text: _editableInstallmentAmount(item.monthlyCost),
+    );
+
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text('Edit nominal bulan ${item.installmentNumber}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.debtorName,
+                style: Theme.of(dialogContext).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Masukkan nominal cicilan yang baru untuk bulan ini.',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Nominal cicilan',
+                  hintText: 'Contoh: 120000',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsed = double.tryParse(
+                  controller.text.trim().replaceAll(',', '.'),
+                );
+                if (parsed == null || parsed <= 0) {
+                  return;
+                }
+                Navigator.of(dialogContext).pop(parsed);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (amount == null) {
+      return;
+    }
+
+    await widget.controller.updateDebt(item.copyWith(monthlyCost: amount));
+    if (!context.mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Nominal cicilan bulan ${item.installmentNumber} diperbarui.',
+        ),
+      ),
+    );
+  }
+
   List<_GroupedDebtPlan> _buildPlans(List<DebtItem> items) {
     final grouped = <String, List<DebtItem>>{};
     for (final item in items) {
       final loanDateKey =
           '${item.loanDate.year}-${item.loanDate.month}-${item.loanDate.day}';
       final key =
-          '${item.platform}|${item.debtorName}|$loanDateKey|${item.tenorMonths}|${item.monthlyCost}|${item.createdAt.toIso8601String()}';
+          '${item.platform}|${item.debtorName}|$loanDateKey|${item.tenorMonths}|${item.createdAt.toIso8601String()}';
       grouped.putIfAbsent(key, () => []).add(item);
     }
 
@@ -761,6 +842,11 @@ class _DebtListPageState extends State<DebtListPage> {
                                         plan: plan,
                                         onEditInstallment: (item) =>
                                             _openForm(context, item: item),
+                                        onQuickEditAmount: (item) =>
+                                            _showQuickAmountEditor(
+                                              context,
+                                              item,
+                                            ),
                                         onDeleteInstallment: (item) =>
                                             _confirmDelete(context, item),
                                         onDeletePlan: () =>
@@ -964,6 +1050,7 @@ class _DebtPlanCard extends StatelessWidget {
     required this.controller,
     required this.plan,
     required this.onEditInstallment,
+    required this.onQuickEditAmount,
     required this.onDeleteInstallment,
     required this.onDeletePlan,
     required this.onTogglePaid,
@@ -972,6 +1059,7 @@ class _DebtPlanCard extends StatelessWidget {
   final DebtController controller;
   final _GroupedDebtPlan plan;
   final ValueChanged<DebtItem> onEditInstallment;
+  final ValueChanged<DebtItem> onQuickEditAmount;
   final ValueChanged<DebtItem> onDeleteInstallment;
   final VoidCallback onDeletePlan;
   final void Function(String id, bool paid) onTogglePaid;
@@ -1049,7 +1137,15 @@ class _DebtPlanCard extends StatelessWidget {
                     _Pill(text: displayPlatform),
                     PlatformRateBadge(rate: platformRate, compact: true),
                     _Pill(text: '${first.tenorMonths} bulan'),
-                    _Pill(text: formatRupiah(first.monthlyCost)),
+                    _Pill(text: plan.monthlyCostLabel),
+                    if (plan.hasCustomAmounts)
+                      _Pill(
+                        text: 'Nominal fleksibel',
+                        foregroundColor: colorScheme.tertiary,
+                        backgroundColor: colorScheme.tertiary.withValues(
+                          alpha: 0.12,
+                        ),
+                      ),
                     _Pill(
                       text: statusText,
                       foregroundColor: statusColor,
@@ -1107,7 +1203,10 @@ class _DebtPlanCard extends StatelessWidget {
             for (final item in plan.installments)
               _InstallmentRow(
                 item: item,
+                defaultMonthlyCost: plan.defaultMonthlyCost,
+                isCustomAmount: plan.isCustomAmount(item),
                 onEdit: () => onEditInstallment(item),
+                onQuickEditAmount: () => onQuickEditAmount(item),
                 onDelete: () => onDeleteInstallment(item),
                 onTogglePaid: (value) => onTogglePaid(item.id, value),
               ),
@@ -1135,13 +1234,19 @@ String _normalizedPlatform(String value) {
 class _InstallmentRow extends StatelessWidget {
   const _InstallmentRow({
     required this.item,
+    required this.defaultMonthlyCost,
+    required this.isCustomAmount,
     required this.onEdit,
+    required this.onQuickEditAmount,
     required this.onDelete,
     required this.onTogglePaid,
   });
 
   final DebtItem item;
+  final double defaultMonthlyCost;
+  final bool isCustomAmount;
   final VoidCallback onEdit;
+  final VoidCallback onQuickEditAmount;
   final VoidCallback onDelete;
   final ValueChanged<bool> onTogglePaid;
 
@@ -1234,6 +1339,14 @@ class _InstallmentRow extends StatelessWidget {
                   foregroundColor: statusColor,
                   backgroundColor: statusColor.withValues(alpha: 0.12),
                 ),
+                if (isCustomAmount)
+                  _Pill(
+                    text: 'Nominal diubah',
+                    foregroundColor: colorScheme.tertiary,
+                    backgroundColor: colorScheme.tertiary.withValues(
+                      alpha: 0.12,
+                    ),
+                  ),
                 _Pill(text: 'Jatuh tempo ${formatDate(item.dueDate)}'),
                 _Pill(
                   text: 'Geser untuk aksi',
@@ -1242,6 +1355,15 @@ class _InstallmentRow extends StatelessWidget {
                 ),
               ],
             ),
+            if (isCustomAmount) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Default cicilan plan ini ${formatRupiah(defaultMonthlyCost)}.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if ((item.note ?? '').isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(
@@ -1252,22 +1374,24 @@ class _InstallmentRow extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: onQuickEditAmount,
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: const Text('Edit nominal'),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('Hapus'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit detail'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Hapus'),
                 ),
               ],
             ),
@@ -1711,7 +1835,60 @@ class _GroupedDebtPlan {
     '${installments.first.debtorName} ${installments.first.note ?? ''}',
   );
 
-  double get monthlyCost => installments.first.monthlyCost;
+  double get defaultMonthlyCost {
+    if (installments.isEmpty) {
+      return 0;
+    }
+
+    final counts = <String, int>{};
+    for (final item in installments) {
+      final key = item.monthlyCost.toStringAsFixed(2);
+      counts.update(key, (value) => value + 1, ifAbsent: () => 1);
+    }
+
+    final sorted = counts.entries.toList()
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        if (byCount != 0) {
+          return byCount;
+        }
+        return double.parse(a.key).compareTo(double.parse(b.key));
+      });
+
+    return double.parse(sorted.first.key);
+  }
+
+  double get monthlyCost => installments.fold<double>(
+    0,
+    (maxValue, item) =>
+        item.monthlyCost > maxValue ? item.monthlyCost : maxValue,
+  );
+
+  bool get hasCustomAmounts {
+    return installments.any((item) => isCustomAmount(item));
+  }
+
+  bool isCustomAmount(DebtItem item) {
+    return (item.monthlyCost - defaultMonthlyCost).abs() > 0.009;
+  }
+
+  String get monthlyCostLabel {
+    if (installments.isEmpty) {
+      return formatRupiah(0);
+    }
+
+    final minValue = installments.fold<double>(
+      installments.first.monthlyCost,
+      (minCost, item) =>
+          item.monthlyCost < minCost ? item.monthlyCost : minCost,
+    );
+    final maxValue = monthlyCost;
+    if (minValue == maxValue) {
+      return formatRupiah(maxValue);
+    }
+
+    return '${formatRupiah(minValue)} - ${formatRupiah(maxValue)}';
+  }
 
   double get progress {
     if (installments.isEmpty) {
@@ -1721,6 +1898,13 @@ class _GroupedDebtPlan {
     final paidCount = installments.where((item) => item.isPaid).length;
     return paidCount / installments.length;
   }
+}
+
+String _editableInstallmentAmount(double value) {
+  final normalized = value
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'\.0+$'), '');
+  return normalized.replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
 }
 
 class _EmptyState extends StatelessWidget {

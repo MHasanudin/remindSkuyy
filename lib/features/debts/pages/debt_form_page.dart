@@ -95,7 +95,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
     _monthlyCostController = TextEditingController(
       text: widget.initial == null
           ? ''
-          : widget.initial!.amount.toStringAsFixed(0),
+          : _editableAmountLabel(
+              _isEdit ? widget.initial!.monthlyCost : widget.initial!.amount,
+            ),
     );
     _tenorController = TextEditingController(
       text: widget.initial == null ? '1' : '${widget.initial!.tenorMonths}',
@@ -174,17 +176,25 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
-    final principalAmount = double.tryParse(
+    final enteredAmount = double.tryParse(
       _monthlyCostController.text.replaceAll(',', '.'),
     );
-    if (principalAmount == null || principalAmount <= 0) {
+    if (enteredAmount == null || enteredAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nominal pinjaman tidak valid.')),
+        SnackBar(
+          content: Text(
+            _isEdit
+                ? 'Nominal cicilan bulanan tidak valid.'
+                : 'Nominal pinjaman tidak valid.',
+          ),
+        ),
       );
       return;
     }
 
-    final tenor = int.tryParse(_tenorController.text);
+    final tenor = _isEdit
+        ? widget.initial!.tenorMonths
+        : int.tryParse(_tenorController.text);
     if (tenor == null || tenor <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tenor harus lebih dari 0 bulan.')),
@@ -202,8 +212,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
-    final feeAmount = principalAmount * (platformRate / 100);
-    final monthlyCost = (principalAmount + feeAmount) / tenor;
+    final principalAmount = _isEdit ? widget.initial!.amount : enteredAmount;
+    final feeAmount = _isEdit ? null : principalAmount * (platformRate / 100);
+    final monthlyCost = _isEdit
+        ? enteredAmount
+        : (principalAmount + feeAmount!) / tenor;
 
     final result = DebtItem(
       id: widget.initial?.id ?? '',
@@ -266,21 +279,26 @@ class _DebtFormPageState extends State<DebtFormPage> {
     final loanDateText = _loanDate == null
         ? 'Pilih tanggal pinjam'
         : formatDate(_loanDate!);
-    final principalAmount = double.tryParse(
+    final enteredAmount = double.tryParse(
       _monthlyCostController.text.replaceAll(',', '.'),
     );
-    final tenor = int.tryParse(_tenorController.text);
+    final tenor = _isEdit
+        ? widget.initial?.tenorMonths
+        : int.tryParse(_tenorController.text);
     final selectedPlatform = _platform ?? _platformOptions.first;
     final defaultPlatformRate = _defaultPlatformRate(selectedPlatform);
     final platformRate = _currentPlatformRate() ?? defaultPlatformRate;
-    final feeAmount = principalAmount == null
+    final principalAmount = _isEdit ? widget.initial?.amount : enteredAmount;
+    final feeAmount = _isEdit || principalAmount == null
         ? null
         : principalAmount * (platformRate / 100);
-    final totalRepayment = principalAmount == null || feeAmount == null
+    final totalRepayment =
+        _isEdit || principalAmount == null || feeAmount == null
         ? null
         : principalAmount + feeAmount;
-    final estimatedMonthlyInstallment =
-        totalRepayment == null || tenor == null || tenor <= 0
+    final estimatedMonthlyInstallment = _isEdit
+        ? enteredAmount
+        : totalRepayment == null || tenor == null || tenor <= 0
         ? null
         : totalRepayment / tenor;
 
@@ -316,7 +334,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                           Expanded(
                             child: Text(
                               _isEdit
-                                  ? 'Edit data cicilan'
+                                  ? 'Edit cicilan bulan ${widget.initial!.installmentNumber}'
                                   : 'Tambah data cicilan',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
@@ -344,13 +362,15 @@ class _DebtFormPageState extends State<DebtFormPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _isEdit ? 'Edit Reminder' : 'Tambah Reminder',
+                              _isEdit
+                                  ? 'Edit nominal cicilan'
+                                  : 'Tambah Reminder',
                               style: Theme.of(context).textTheme.headlineSmall,
                             ),
                             const SizedBox(height: 8),
                             Text(
                               _isEdit
-                                  ? 'Perbarui detail cicilan agar reminder tetap akurat.'
+                                  ? 'Perbarui nominal cicilan bulan ini tanpa mengubah cicilan bulan lainnya.'
                                   : 'Isi detail pinjaman baru. Sistem akan membuat daftar cicilan sesuai tenor bulanan.',
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
@@ -376,7 +396,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   ),
                                   label: Text(
                                     _monthlyCostController.text.trim().isEmpty
-                                        ? 'Nominal pinjaman'
+                                        ? _isEdit
+                                              ? 'Nominal cicilan bulanan'
+                                              : 'Nominal pinjaman'
                                         : formatRupiah(
                                             double.tryParse(
                                                   _monthlyCostController.text
@@ -482,7 +504,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Nominal & jadwal',
+                                _isEdit
+                                    ? 'Nominal cicilan & jadwal'
+                                    : 'Nominal & jadwal',
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                               const SizedBox(height: 14),
@@ -493,91 +517,100 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 style: _fieldTextStyle(context),
                                 decoration: _fieldDecoration(
                                   context,
-                                  labelText: 'Nominal pinjaman',
-                                  hintText: 'Contoh: 1000000',
+                                  labelText: _isEdit
+                                      ? 'Nominal cicilan bulan ini'
+                                      : 'Nominal pinjaman',
+                                  hintText: _isEdit
+                                      ? 'Contoh: 120000'
+                                      : 'Contoh: 1000000',
                                 ),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
-                                    return 'Nominal pinjaman wajib diisi';
+                                    return _isEdit
+                                        ? 'Nominal cicilan wajib diisi'
+                                        : 'Nominal pinjaman wajib diisi';
                                   }
                                   return null;
                                 },
                                 onChanged: (_) => setState(() {}),
                               ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _tenorController,
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.next,
-                                style: _fieldTextStyle(context),
-                                decoration: _fieldDecoration(
-                                  context,
-                                  labelText: 'Tenor (bulan)',
-                                  hintText: 'Contoh: 6',
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Tenor wajib diisi';
-                                  }
-                                  final parsedTenor = int.tryParse(value);
-                                  if (parsedTenor == null || parsedTenor <= 0) {
-                                    return 'Tenor tidak valid';
-                                  }
-                                  return null;
-                                },
-                                onChanged: (_) => setState(() {}),
-                              ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _platformRateController,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                textInputAction: TextInputAction.next,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9.,]'),
+                              if (!_isEdit) ...[
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _tenorController,
+                                  keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.next,
+                                  style: _fieldTextStyle(context),
+                                  decoration: _fieldDecoration(
+                                    context,
+                                    labelText: 'Tenor (bulan)',
+                                    hintText: 'Contoh: 6',
                                   ),
-                                ],
-                                style: _fieldTextStyle(context),
-                                decoration:
-                                    _fieldDecoration(
-                                      context,
-                                      labelText: 'Persentase biaya',
-                                      hintText: 'Contoh: 0,123',
-                                    ).copyWith(
-                                      suffixText: '%',
-                                      helperText:
-                                          'Default pengaturan untuk $selectedPlatform: ${PlatformCatalog.formatRate(defaultPlatformRate)}',
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return 'Tenor wajib diisi';
+                                    }
+                                    final parsedTenor = int.tryParse(value);
+                                    if (parsedTenor == null ||
+                                        parsedTenor <= 0) {
+                                      return 'Tenor tidak valid';
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _platformRateController,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  textInputAction: TextInputAction.next,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                      RegExp(r'[0-9.,]'),
                                     ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Persentase biaya wajib diisi';
-                                  }
-                                  final parsed = double.tryParse(
-                                    value.replaceAll(',', '.'),
-                                  );
-                                  if (parsed == null ||
-                                      parsed < 0 ||
-                                      parsed > 100) {
-                                    return 'Masukkan angka 0 sampai 100';
-                                  }
-                                  return null;
-                                },
-                                onChanged: (_) => setState(() {}),
-                              ),
-                              const SizedBox(height: 10),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: _applyDefaultPlatformRate,
-                                  icon: const Icon(Icons.restart_alt_rounded),
-                                  label: const Text(
-                                    'Gunakan persentase default',
+                                  ],
+                                  style: _fieldTextStyle(context),
+                                  decoration:
+                                      _fieldDecoration(
+                                        context,
+                                        labelText: 'Persentase biaya',
+                                        hintText: 'Contoh: 0,123',
+                                      ).copyWith(
+                                        suffixText: '%',
+                                        helperText:
+                                            'Default pengaturan untuk $selectedPlatform: ${PlatformCatalog.formatRate(defaultPlatformRate)}',
+                                      ),
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return 'Persentase biaya wajib diisi';
+                                    }
+                                    final parsed = double.tryParse(
+                                      value.replaceAll(',', '.'),
+                                    );
+                                    if (parsed == null ||
+                                        parsed < 0 ||
+                                        parsed > 100) {
+                                      return 'Masukkan angka 0 sampai 100';
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: _applyDefaultPlatformRate,
+                                    icon: const Icon(Icons.restart_alt_rounded),
+                                    label: const Text(
+                                      'Gunakan persentase default',
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(height: 14),
                               Container(
                                 padding: const EdgeInsets.all(16),
@@ -589,7 +622,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Simulasi cicilan otomatis',
+                                      _isEdit
+                                          ? 'Preview perubahan cicilan'
+                                          : 'Simulasi cicilan otomatis',
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall
@@ -599,7 +634,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      estimatedMonthlyInstallment == null
+                                      _isEdit
+                                          ? estimatedMonthlyInstallment == null
+                                                ? 'Masukkan nominal baru untuk cicilan bulan ini.'
+                                                : 'Cicilan bulan ${widget.initial!.installmentNumber}/${widget.initial!.tenorMonths} akan diperbarui menjadi ${formatRupiah(estimatedMonthlyInstallment)}.'
+                                          : estimatedMonthlyInstallment == null
                                           ? 'Masukkan nominal pinjaman dan tenor untuk melihat hasil cicilan + persentase platform.'
                                           : 'Nominal ${formatRupiah(principalAmount ?? 0)} + biaya ${PlatformCatalog.formatRate(platformRate)} (${formatRupiah(feeAmount ?? 0)}) = total ${formatRupiah(totalRepayment ?? 0)}. Estimasi cicilan per bulan ${formatRupiah(estimatedMonthlyInstallment)}.',
                                       style: Theme.of(context)
@@ -714,4 +753,11 @@ class _RevealFormSection extends StatelessWidget {
 
 String _editableRateLabel(double value) {
   return PlatformCatalog.formatRate(value).replaceAll('%', '');
+}
+
+String _editableAmountLabel(double value) {
+  final normalized = value
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'\.0+$'), '');
+  return normalized.replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
 }

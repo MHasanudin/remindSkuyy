@@ -28,6 +28,7 @@ class PlatformCatalog {
         .toStringAsFixed(6)
         .replaceFirst(RegExp(r'\.0+$'), '');
     final trimmed = normalized.replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
-    return '$trimmed%';
+    final localized = trimmed.replaceAll('.', ',');
+    return '$localized%';
   }
 }
