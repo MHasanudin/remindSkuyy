@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:remindskuyy/core/constants/app_assets.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
@@ -1591,7 +1592,7 @@ class _PlatformLogo extends StatelessWidget {
         logoAsset,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => Image.asset(
-          'assets/logo/logo.png',
+          AppAssets.appLogo,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Icon(
             _platformFallbackIcon(platform),
@@ -1644,26 +1645,26 @@ String _platformLogoAsset(String platform) {
   final p = platform.toLowerCase().replaceAll(' ', '');
   if (p.contains('shoppee') || p.contains('shopee')) {
     if (p.contains('pinjam')) {
-      return 'assets/logo/shoppeepinjam.jpg';
+      return AppAssets.shopeePinjam;
     }
     if (p.contains('paylater') || p.contains('later')) {
-      return 'assets/logo/shoppeelater.jpg';
+      return AppAssets.shopeePayLater;
     }
-    return 'assets/logo/shoppeelater.jpg';
+    return AppAssets.shopeePayLater;
   }
   if (p.contains('gopay') || p.contains('gojek')) {
     if (p.contains('pinjam')) {
-      return 'assets/logo/gopaypinjam.png';
+      return AppAssets.gopayPinjam;
     }
     if (p.contains('later')) {
-      return 'assets/logo/gopaylater.png';
+      return AppAssets.gopayLater;
     }
-    return 'assets/logo/gopaylater.png';
+    return AppAssets.gopayLater;
   }
   if (p.contains('sea') || p.contains('seabank')) {
-    return 'assets/logo/seabank.jpeg';
+    return AppAssets.seaBank;
   }
-  return 'assets/logo/logo.png';
+  return AppAssets.appLogo;
 }
 
 IconData _platformFallbackIcon(String platform) {

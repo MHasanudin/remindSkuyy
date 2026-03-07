@@ -67,8 +67,12 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/logo/
-    - assets/images/
+    - assets/logo/logo.png
+    - assets/images/platforms/shoppeepinjam.jpg
+    - assets/images/platforms/shoppeelater.jpg
+    - assets/images/platforms/gopaypinjam.png
+    - assets/images/platforms/gopaylater.png
+    - assets/images/platforms/seabank.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

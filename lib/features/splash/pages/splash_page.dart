@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/constants/app_assets.dart';
 
 class SplashPage extends StatelessWidget {
   const SplashPage({super.key});
@@ -43,10 +44,7 @@ class SplashPage extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      'assets/logo/logo.png',
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.asset(AppAssets.appLogo, fit: BoxFit.cover),
                   ),
                 ),
                 const SizedBox(height: 24),

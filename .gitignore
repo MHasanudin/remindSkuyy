@@ -3,6 +3,10 @@
 
 ### Firebase ###
 .idea
+.DS_Store
+**/.DS_Store
+Thumbs.db
+**/Thumbs.db
 **/node_modules/*
 **/.firebaserc
 
