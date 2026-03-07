@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:remindskuyy/core/constants/platform_catalog.dart';
+import 'package:remindskuyy/core/widgets/home_shortcut_button.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 
@@ -174,6 +175,23 @@ class _SettingsPageState extends State<SettingsPage> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Row(
+                        children: [
+                          const HomeShortcutButton(),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Kembali cepat ke beranda kapan saja.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
@@ -328,7 +346,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Atur persentase biaya untuk tiap platform. Saat membuat pinjaman baru, total cicilan akan otomatis ditambahkan sesuai persentase ini.',
+                              'Atur persentase default untuk tiap platform. Saat membuat reminder baru, nilai ini akan otomatis terisi lalu tetap bisa diubah manual per reminder.',
                               style: textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -686,13 +704,16 @@ class _PlatformRateField extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           SizedBox(
-            width: 116,
+            width: 136,
             child: TextField(
               controller: controller,
               enabled: enabled,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
               textAlign: TextAlign.right,
               style: textTheme.titleSmall?.copyWith(
                 color: enabled
@@ -792,8 +813,5 @@ IconData _themeModeIcon(ThemeMode mode) {
 }
 
 String _formatRate(double value) {
-  if (value % 1 == 0) {
-    return value.toStringAsFixed(0);
-  }
-  return value.toStringAsFixed(1);
+  return PlatformCatalog.formatRate(value).replaceAll('%', '');
 }

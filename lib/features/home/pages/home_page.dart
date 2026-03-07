@@ -108,7 +108,7 @@ class HomePage extends StatelessWidget {
             builder: (sheetContext) {
               return _UpcomingQuickActionSheet(
                 item: item,
-                platformRate: controller.getPlatformRate(item.platform),
+                platformRate: item.platformRate,
               );
             },
           );
@@ -395,9 +395,7 @@ class HomePage extends StatelessWidget {
                               ),
                           child: _UpcomingCard(
                             item: entry.value,
-                            platformRate: controller.getPlatformRate(
-                              entry.value.platform,
-                            ),
+                            platformRate: entry.value.platformRate,
                             onTap: () => context.goEditDebt(entry.value.id),
                             onLongPress: () => openUpcomingActions(entry.value),
                           ),

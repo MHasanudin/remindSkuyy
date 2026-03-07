@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:remindskuyy/core/constants/platform_catalog.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
+import 'package:remindskuyy/core/widgets/home_shortcut_button.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
@@ -26,6 +28,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
   late final TextEditingController _monthlyCostController;
   late final TextEditingController _tenorController;
   late final TextEditingController _noteController;
+  late final TextEditingController _platformRateController;
 
   DateTime? _loanDate;
   String? _platform;
@@ -100,6 +103,12 @@ class _DebtFormPageState extends State<DebtFormPage> {
     _noteController = TextEditingController(text: widget.initial?.note ?? '');
     _loanDate = widget.initial?.loanDate;
     _platform = widget.initial?.platform ?? _platformOptions.first;
+    _platformRateController = TextEditingController(
+      text: _editableRateLabel(
+        widget.initial?.platformRate ??
+            widget.controller.getPlatformRate(_platform!),
+      ),
+    );
   }
 
   @override
@@ -108,7 +117,33 @@ class _DebtFormPageState extends State<DebtFormPage> {
     _monthlyCostController.dispose();
     _tenorController.dispose();
     _noteController.dispose();
+    _platformRateController.dispose();
     super.dispose();
+  }
+
+  double _defaultPlatformRate(String platform) {
+    return widget.controller.getPlatformRate(platform);
+  }
+
+  double? _currentPlatformRate() {
+    final raw = _platformRateController.text.trim();
+    if (raw.isEmpty) {
+      return _platform == null ? null : _defaultPlatformRate(_platform!);
+    }
+
+    return double.tryParse(raw.replaceAll(',', '.'));
+  }
+
+  void _applyDefaultPlatformRate() {
+    final platform = _platform;
+    if (platform == null) {
+      return;
+    }
+
+    _platformRateController.text = _editableRateLabel(
+      _defaultPlatformRate(platform),
+    );
+    setState(() {});
   }
 
   Future<void> _pickLoanDate() async {
@@ -157,13 +192,23 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
-    final platformRate = widget.controller.getPlatformRate(_platform!);
+    final platformRate = _currentPlatformRate();
+    if (platformRate == null || platformRate < 0 || platformRate > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Persentase biaya harus antara 0 sampai 100.'),
+        ),
+      );
+      return;
+    }
+
     final feeAmount = principalAmount * (platformRate / 100);
     final monthlyCost = (principalAmount + feeAmount) / tenor;
 
     final result = DebtItem(
       id: widget.initial?.id ?? '',
       platform: _platform!,
+      platformRate: platformRate,
       debtorName: _debtorController.text.trim(),
       amount: principalAmount,
       loanDate: _loanDate!,
@@ -225,9 +270,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
       _monthlyCostController.text.replaceAll(',', '.'),
     );
     final tenor = int.tryParse(_tenorController.text);
-    final platformRate = widget.controller.getPlatformRate(
-      _platform ?? _platformOptions.first,
-    );
+    final selectedPlatform = _platform ?? _platformOptions.first;
+    final defaultPlatformRate = _defaultPlatformRate(selectedPlatform);
+    final platformRate = _currentPlatformRate() ?? defaultPlatformRate;
     final feeAmount = principalAmount == null
         ? null
         : principalAmount * (platformRate / 100);
@@ -265,6 +310,8 @@ class _DebtFormPageState extends State<DebtFormPage> {
                             onPressed: _isSaving ? null : context.goDebts,
                             icon: const Icon(Icons.arrow_back_rounded),
                           ),
+                          const SizedBox(width: 12),
+                          HomeShortcutButton(enabled: !_isSaving),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -394,6 +441,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   setState(() {
                                     _platform = value;
                                   });
+                                  _applyDefaultPlatformRate();
                                 },
                                 validator: (value) {
                                   if (value == null || value.isEmpty) {
@@ -477,6 +525,58 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   }
                                   return null;
                                 },
+                                onChanged: (_) => setState(() {}),
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _platformRateController,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textInputAction: TextInputAction.next,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp(r'[0-9.,]'),
+                                  ),
+                                ],
+                                style: _fieldTextStyle(context),
+                                decoration:
+                                    _fieldDecoration(
+                                      context,
+                                      labelText: 'Persentase biaya',
+                                      hintText: 'Contoh: 0,123',
+                                    ).copyWith(
+                                      suffixText: '%',
+                                      helperText:
+                                          'Default pengaturan untuk $selectedPlatform: ${PlatformCatalog.formatRate(defaultPlatformRate)}',
+                                    ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Persentase biaya wajib diisi';
+                                  }
+                                  final parsed = double.tryParse(
+                                    value.replaceAll(',', '.'),
+                                  );
+                                  if (parsed == null ||
+                                      parsed < 0 ||
+                                      parsed > 100) {
+                                    return 'Masukkan angka 0 sampai 100';
+                                  }
+                                  return null;
+                                },
+                                onChanged: (_) => setState(() {}),
+                              ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: _applyDefaultPlatformRate,
+                                  icon: const Icon(Icons.restart_alt_rounded),
+                                  label: const Text(
+                                    'Gunakan persentase default',
+                                  ),
+                                ),
                               ),
                               const SizedBox(height: 14),
                               Container(
@@ -501,7 +601,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     Text(
                                       estimatedMonthlyInstallment == null
                                           ? 'Masukkan nominal pinjaman dan tenor untuk melihat hasil cicilan + persentase platform.'
-                                          : 'Nominal ${formatRupiah(principalAmount ?? 0)} + biaya ${platformRate.toStringAsFixed(platformRate % 1 == 0 ? 0 : 1)}% (${formatRupiah(feeAmount ?? 0)}) = total ${formatRupiah(totalRepayment ?? 0)}. Estimasi cicilan per bulan ${formatRupiah(estimatedMonthlyInstallment)}.',
+                                          : 'Nominal ${formatRupiah(principalAmount ?? 0)} + biaya ${PlatformCatalog.formatRate(platformRate)} (${formatRupiah(feeAmount ?? 0)}) = total ${formatRupiah(totalRepayment ?? 0)}. Estimasi cicilan per bulan ${formatRupiah(estimatedMonthlyInstallment)}.',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -610,4 +710,8 @@ class _RevealFormSection extends StatelessWidget {
       child: child,
     );
   }
+}
+
+String _editableRateLabel(double value) {
+  return PlatformCatalog.formatRate(value).replaceAll('%', '');
 }

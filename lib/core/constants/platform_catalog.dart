@@ -24,9 +24,10 @@ class PlatformCatalog {
   }
 
   static String formatRate(double rate) {
-    final normalized = rate % 1 == 0
-        ? rate.toStringAsFixed(0)
-        : rate.toStringAsFixed(1);
-    return '$normalized%';
+    final normalized = rate
+        .toStringAsFixed(6)
+        .replaceFirst(RegExp(r'\.0+$'), '');
+    final trimmed = normalized.replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
+    return '$trimmed%';
   }
 }

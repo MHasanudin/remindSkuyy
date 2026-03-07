@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/constants/app_assets.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
+import 'package:remindskuyy/core/widgets/home_shortcut_button.dart';
 import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
@@ -428,6 +429,10 @@ class _DebtListPageState extends State<DebtListPage> {
           appBar: AppBar(
             title: const Text('Cicilan & Reminder'),
             actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Center(child: HomeShortcutButton(compact: true)),
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Container(
@@ -983,7 +988,7 @@ class _DebtPlanCard extends StatelessWidget {
       first.platform,
       '${first.debtorName} ${first.note ?? ''}',
     );
-    final platformRate = controller.getPlatformRate(displayPlatform);
+    final platformRate = first.platformRate;
     final allPaid = paidCount == plan.installments.length;
     final isOverdue = !allPaid && plan.nextDueDate.isBefore(DateTime.now());
     final statusColor = allPaid
