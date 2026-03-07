@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
@@ -94,7 +95,13 @@ class HomePage extends StatelessWidget {
         }
 
         Future<void> openUpcomingActions(DebtItem item) async {
+          final router = GoRouter.of(context);
+
           await HapticFeedback.selectionClick();
+          if (!context.mounted) {
+            return;
+          }
+
           final action = await showModalBottomSheet<_UpcomingSheetAction>(
             context: context,
             showDragHandle: true,
@@ -113,7 +120,7 @@ class HomePage extends StatelessWidget {
           switch (action) {
             case _UpcomingSheetAction.edit:
               await HapticFeedback.lightImpact();
-              context.goEditDebt(item.id);
+              router.go(AppRouter.editDebtLocation(item.id));
             case _UpcomingSheetAction.markPaid:
               await markUpcomingAsPaid(item);
             case _UpcomingSheetAction.delete:

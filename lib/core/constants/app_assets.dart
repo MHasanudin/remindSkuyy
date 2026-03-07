@@ -1,4 +1,6 @@
 class AppAssets {
+  const AppAssets._();
+
   static const String appLogo = 'assets/logo/logo.png';
 
   static const String shopeePinjam =
