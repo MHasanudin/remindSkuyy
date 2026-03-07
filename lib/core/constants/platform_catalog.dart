@@ -25,7 +25,7 @@ class PlatformCatalog {
 
   static String formatRate(double rate) {
     final normalized = rate
-        .toStringAsFixed(6)
+        .toStringAsFixed(3)
         .replaceFirst(RegExp(r'\.0+$'), '');
     final trimmed = normalized.replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
     final localized = trimmed.replaceAll('.', ',');

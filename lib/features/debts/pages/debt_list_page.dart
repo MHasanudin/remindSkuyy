@@ -1358,7 +1358,7 @@ class _InstallmentRow extends StatelessWidget {
             if (isCustomAmount) ...[
               const SizedBox(height: 10),
               Text(
-                'Default cicilan plan ini ${formatRupiah(defaultMonthlyCost)}.',
+                'Diubah dari ${formatRupiah(defaultMonthlyCost)} menjadi ${formatRupiah(item.monthlyCost)}.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
