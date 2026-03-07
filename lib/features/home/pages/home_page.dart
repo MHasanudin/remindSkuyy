@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
@@ -75,6 +76,7 @@ class HomePage extends StatelessWidget {
         }
 
         Future<void> markUpcomingAsPaid(DebtItem item) async {
+          await HapticFeedback.mediumImpact();
           await controller.togglePaid(item.id, true);
 
           messenger.showSnackBar(
@@ -91,6 +93,7 @@ class HomePage extends StatelessWidget {
         }
 
         Future<void> openUpcomingActions(DebtItem item) async {
+          await HapticFeedback.selectionClick();
           final action = await showModalBottomSheet<_UpcomingSheetAction>(
             context: context,
             showDragHandle: true,
@@ -105,10 +108,12 @@ class HomePage extends StatelessWidget {
 
           switch (action) {
             case _UpcomingSheetAction.edit:
+              await HapticFeedback.lightImpact();
               context.goEditDebt(item.id);
             case _UpcomingSheetAction.markPaid:
               await markUpcomingAsPaid(item);
             case _UpcomingSheetAction.delete:
+              await HapticFeedback.heavyImpact();
               await confirmDeleteUpcoming(item);
           }
         }
@@ -775,6 +780,7 @@ class _UpcomingQuickActionSheet extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isOverdue = item.dueDate.isBefore(DateTime.now());
+    final accentColor = isOverdue ? colorScheme.error : colorScheme.primary;
 
     return SafeArea(
       top: false,
@@ -784,16 +790,89 @@ class _UpcomingQuickActionSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  colors: [
+                    accentColor.withValues(alpha: 0.16),
+                    colorScheme.surfaceContainerLow,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: accentColor.withValues(alpha: 0.18)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Icon(
+                      isOverdue
+                          ? Icons.notifications_active_rounded
+                          : Icons.auto_awesome_rounded,
+                      color: accentColor,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.debtorName,
+                          style: textTheme.titleLarge?.copyWith(
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${formatDate(item.dueDate)} • ${formatRupiah(item.monthlyCost)}',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.92,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      isOverdue ? 'Prioritas' : 'Cepat',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: accentColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
-              item.debtorName,
-              style: textTheme.titleLarge?.copyWith(
+              'Aksi cepat',
+              style: textTheme.titleSmall?.copyWith(
                 color: colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              '${formatDate(item.dueDate)} • ${formatRupiah(item.monthlyCost)}',
-              style: textTheme.bodyMedium?.copyWith(
+              'Pilih tindakan yang ingin dilakukan untuk reminder ini.',
+              style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.92),
               ),
             ),
@@ -805,7 +884,13 @@ class _UpcomingQuickActionSheet extends StatelessWidget {
               color: colorScheme.primary,
               onTap: () => Navigator.of(context).pop(_UpcomingSheetAction.edit),
             ),
-            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+              ),
+            ),
             _UpcomingActionTile(
               icon: Icons.task_alt_rounded,
               label: 'Tandai lunas',
@@ -814,7 +899,13 @@ class _UpcomingQuickActionSheet extends StatelessWidget {
               onTap: () =>
                   Navigator.of(context).pop(_UpcomingSheetAction.markPaid),
             ),
-            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+              ),
+            ),
             _UpcomingActionTile(
               icon: isOverdue
                   ? Icons.warning_amber_rounded

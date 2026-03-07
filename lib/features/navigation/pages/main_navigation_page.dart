@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 
 class MainNavigationPage extends StatelessWidget {
+  static const double navigationBarHeight = 72;
+  static const double navigationBarOuterMargin = 16;
+  static const double fabGapAboveNavigationBar = 8;
+
   const MainNavigationPage({
     super.key,
     required this.selectedIndex,
@@ -19,7 +23,12 @@ class MainNavigationPage extends StatelessWidget {
       extendBody: true,
       body: child,
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        minimum: const EdgeInsets.fromLTRB(
+          navigationBarOuterMargin,
+          0,
+          navigationBarOuterMargin,
+          navigationBarOuterMargin,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colorScheme.surface.withValues(alpha: 0.92),

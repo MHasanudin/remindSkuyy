@@ -6,6 +6,7 @@ import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
+import 'package:remindskuyy/features/navigation/pages/main_navigation_page.dart';
 
 enum _DebtFilter { all, active, dueSoon, overdue, paid }
 
@@ -396,9 +397,16 @@ class _DebtListPageState extends State<DebtListPage> {
             : screenWidth >= 700
             ? 20.0
             : 12.0;
-        final bottomNavigationClearance =
-            MediaQuery.paddingOf(context).bottom + 108;
-        final contentBottomPadding = bottomNavigationClearance + 34;
+        final safeBottom = MediaQuery.paddingOf(context).bottom;
+        final fabBottomOffset =
+            safeBottom +
+            MainNavigationPage.navigationBarOuterMargin +
+            MainNavigationPage.fabGapAboveNavigationBar;
+        final contentBottomPadding =
+            safeBottom +
+            MainNavigationPage.navigationBarHeight +
+            MainNavigationPage.navigationBarOuterMargin +
+            86;
         final contentMaxWidth = screenWidth >= 1280
             ? 1000.0
             : screenWidth >= 900
@@ -452,7 +460,7 @@ class _DebtListPageState extends State<DebtListPage> {
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton: Padding(
-            padding: EdgeInsets.only(bottom: bottomNavigationClearance),
+            padding: EdgeInsets.only(bottom: fabBottomOffset),
             child: FloatingActionButton.extended(
               onPressed: () => _openForm(context),
               icon: const Icon(Icons.add_rounded),
