@@ -24,11 +24,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
       PlatformCatalog.supportedPlatforms;
 
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _debtorController;
-  late final TextEditingController _monthlyCostController;
-  late final TextEditingController _tenorController;
-  late final TextEditingController _noteController;
-  late final TextEditingController _platformRateController;
+  late String _debtorName;
+  late String _monthlyCostInput;
+  late String _tenorInput;
+  late String _noteInput;
+  late String _platformRateInput;
 
   DateTime? _loanDate;
   String? _platform;
@@ -89,37 +89,26 @@ class _DebtFormPageState extends State<DebtFormPage> {
   @override
   void initState() {
     super.initState();
-    _debtorController = TextEditingController(
-      text: widget.initial?.debtorName ?? '',
-    );
-    _monthlyCostController = TextEditingController(
-      text: widget.initial == null
-          ? ''
-          : _editableAmountLabel(
-              _isEdit ? widget.initial!.monthlyCost : widget.initial!.amount,
-            ),
-    );
-    _tenorController = TextEditingController(
-      text: widget.initial == null ? '1' : '${widget.initial!.tenorMonths}',
-    );
-    _noteController = TextEditingController(text: widget.initial?.note ?? '');
+    _debtorName = widget.initial?.debtorName ?? '';
+    _monthlyCostInput = widget.initial == null
+        ? ''
+        : _editableAmountLabel(
+            _isEdit ? widget.initial!.monthlyCost : widget.initial!.amount,
+          );
+    _tenorInput = widget.initial == null
+        ? '1'
+        : '${widget.initial!.tenorMonths}';
+    _noteInput = widget.initial?.note ?? '';
     _loanDate = widget.initial?.loanDate;
     _platform = widget.initial?.platform ?? _platformOptions.first;
-    _platformRateController = TextEditingController(
-      text: _editableRateLabel(
-        widget.initial?.platformRate ??
-            widget.controller.getPlatformRate(_platform!),
-      ),
+    _platformRateInput = _editableRateLabel(
+      widget.initial?.platformRate ??
+          widget.controller.getPlatformRate(_platform!),
     );
   }
 
   @override
   void dispose() {
-    _debtorController.dispose();
-    _monthlyCostController.dispose();
-    _tenorController.dispose();
-    _noteController.dispose();
-    _platformRateController.dispose();
     super.dispose();
   }
 
@@ -128,7 +117,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
   }
 
   double? _currentPlatformRate() {
-    final raw = _platformRateController.text.trim();
+    final raw = _platformRateInput.trim();
     if (raw.isEmpty) {
       return _platform == null ? null : _defaultPlatformRate(_platform!);
     }
@@ -142,10 +131,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
-    _platformRateController.text = _editableRateLabel(
-      _defaultPlatformRate(platform),
-    );
-    setState(() {});
+    setState(() {
+      _platformRateInput = _editableRateLabel(_defaultPlatformRate(platform));
+    });
   }
 
   Future<void> _pickLoanDate() async {
@@ -177,7 +165,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
     }
 
     final enteredAmount = double.tryParse(
-      _monthlyCostController.text.replaceAll(',', '.'),
+      _monthlyCostInput.replaceAll(',', '.'),
     );
     if (enteredAmount == null || enteredAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -194,7 +182,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
 
     final tenor = _isEdit
         ? widget.initial!.tenorMonths
-        : int.tryParse(_tenorController.text);
+        : int.tryParse(_tenorInput);
     if (tenor == null || tenor <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tenor harus lebih dari 0 bulan.')),
@@ -228,7 +216,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
       id: widget.initial?.id ?? '',
       platform: _platform!,
       platformRate: platformRate,
-      debtorName: _debtorController.text.trim(),
+      debtorName: _debtorName.trim(),
       amount: principalAmount,
       loanDate: _loanDate!,
       tenorMonths: tenor,
@@ -236,9 +224,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
       monthlyCost: monthlyCost,
       dueDate: _loanDate!,
       createdAt: widget.initial?.createdAt ?? DateTime.now(),
-      note: _noteController.text.trim().isEmpty
-          ? null
-          : _noteController.text.trim(),
+      note: _noteInput.trim().isEmpty ? null : _noteInput.trim(),
       isPaid: widget.initial?.isPaid ?? false,
     );
 
@@ -247,6 +233,8 @@ class _DebtFormPageState extends State<DebtFormPage> {
     });
 
     try {
+      FocusScope.of(context).unfocus();
+
       if (_isEdit) {
         await widget.controller.updateDebt(result);
       } else {
@@ -286,11 +274,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
         ? 'Pilih tanggal pinjam'
         : formatDate(_loanDate!);
     final enteredAmount = double.tryParse(
-      _monthlyCostController.text.replaceAll(',', '.'),
+      _monthlyCostInput.replaceAll(',', '.'),
     );
     final tenor = _isEdit
         ? widget.initial?.tenorMonths
-        : int.tryParse(_tenorController.text);
+        : int.tryParse(_tenorInput);
     final selectedPlatform = _platform ?? _platformOptions.first;
     final defaultPlatformRate = _defaultPlatformRate(selectedPlatform);
     final platformRate = _currentPlatformRate() ?? defaultPlatformRate;
@@ -413,13 +401,13 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                       size: 18,
                                     ),
                                     label: Text(
-                                      _monthlyCostController.text.trim().isEmpty
+                                      _monthlyCostInput.trim().isEmpty
                                           ? _isEdit
                                                 ? 'Nominal cicilan bulanan'
                                                 : 'Nominal pinjaman'
                                           : formatRupiah(
                                               double.tryParse(
-                                                    _monthlyCostController.text
+                                                    _monthlyCostInput
                                                         .replaceAll(',', '.'),
                                                   ) ??
                                                   0,
@@ -495,7 +483,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 TextFormField(
-                                  controller: _debtorController,
+                                  initialValue: _debtorName,
                                   textInputAction: TextInputAction.next,
                                   style: _fieldTextStyle(context),
                                   decoration: _fieldDecoration(
@@ -503,6 +491,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     labelText: 'Nama/keterangan tagihan',
                                     hintText: 'Contoh: Cicilan Laptop',
                                   ),
+                                  onChanged: (value) {
+                                    _debtorName = value;
+                                  },
                                   validator: (value) {
                                     if (value == null || value.trim().isEmpty) {
                                       return 'Keterangan wajib diisi';
@@ -534,7 +525,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 ),
                                 const SizedBox(height: 14),
                                 TextFormField(
-                                  controller: _monthlyCostController,
+                                  initialValue: _monthlyCostInput,
                                   keyboardType: TextInputType.number,
                                   textInputAction: TextInputAction.next,
                                   style: _fieldTextStyle(context),
@@ -555,12 +546,16 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     }
                                     return null;
                                   },
-                                  onChanged: (_) => setState(() {}),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _monthlyCostInput = value;
+                                    });
+                                  },
                                 ),
                                 if (!_isEdit) ...[
                                   const SizedBox(height: 12),
                                   TextFormField(
-                                    controller: _tenorController,
+                                    initialValue: _tenorInput,
                                     keyboardType: TextInputType.number,
                                     textInputAction: TextInputAction.next,
                                     style: _fieldTextStyle(context),
@@ -581,11 +576,18 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                       }
                                       return null;
                                     },
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _tenorInput = value;
+                                      });
+                                    },
                                   ),
                                   const SizedBox(height: 12),
                                   TextFormField(
-                                    controller: _platformRateController,
+                                    key: ValueKey(
+                                      'platform-rate-${_platform ?? ''}-${_platformRateInput}',
+                                    ),
+                                    initialValue: _platformRateInput,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                           decimal: true,
@@ -622,7 +624,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                       }
                                       return null;
                                     },
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _platformRateInput = value;
+                                      });
+                                    },
                                   ),
                                   const SizedBox(height: 10),
                                   Align(
@@ -715,7 +721,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 ),
                                 const SizedBox(height: 14),
                                 TextFormField(
-                                  controller: _noteController,
+                                  initialValue: _noteInput,
                                   minLines: 2,
                                   maxLines: 4,
                                   style: _fieldTextStyle(context),
@@ -724,6 +730,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                     labelText: 'Catatan (opsional)',
                                     hintText: 'Contoh: Setiap tanggal 10',
                                   ),
+                                  onChanged: (value) {
+                                    _noteInput = value;
+                                  },
                                 ),
                               ],
                             ),

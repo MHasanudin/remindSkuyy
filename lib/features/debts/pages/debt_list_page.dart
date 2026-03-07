@@ -33,36 +33,33 @@ class DebtListPage extends StatefulWidget {
 class _DebtListPageState extends State<DebtListPage> {
   static const Duration _searchDebounceDuration = Duration(milliseconds: 360);
 
-  late final TextEditingController _searchController;
   Timer? _searchDebounce;
   _DebtFilter _selectedFilter = _DebtFilter.all;
   String? _selectedPlatform;
   _DebtSort _selectedSort = _DebtSort.dueDateAsc;
   bool _isSyncingFromRoute = false;
   String _lastRouteQuery = '';
+  String _searchInput = '';
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController()
-      ..addListener(_handleSearchChanged);
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _searchController
-      ..removeListener(_handleSearchChanged)
-      ..dispose();
     super.dispose();
   }
 
-  void _handleSearchChanged() {
+  void _handleSearchChanged(String value) {
     if (_isSyncingFromRoute) {
       return;
     }
 
-    setState(() {});
+    setState(() {
+      _searchInput = value;
+    });
     _searchDebounce?.cancel();
     _searchDebounce = Timer(_searchDebounceDuration, _pushFiltersToRoute);
   }
@@ -73,7 +70,7 @@ class _DebtListPageState extends State<DebtListPage> {
     _syncFiltersFromRoute(GoRouterState.of(context).uri);
   }
 
-  String get _searchQuery => _searchController.text.trim().toLowerCase();
+  String get _searchQuery => _searchInput.trim().toLowerCase();
 
   void _openForm(BuildContext context, {DebtItem? item}) {
     if (item == null) {
@@ -145,9 +142,7 @@ class _DebtListPageState extends State<DebtListPage> {
     BuildContext context,
     DebtItem item,
   ) async {
-    final controller = TextEditingController(
-      text: _editableInstallmentAmount(item.monthlyCost),
-    );
+    var draftAmount = _editableInstallmentAmount(item.monthlyCost);
 
     final amount = await showDialog<double>(
       context: context,
@@ -168,11 +163,14 @@ class _DebtListPageState extends State<DebtListPage> {
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
               const SizedBox(height: 14),
-              TextField(
-                controller: controller,
+              TextFormField(
+                initialValue: draftAmount,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                onChanged: (value) {
+                  draftAmount = value;
+                },
                 decoration: const InputDecoration(
                   labelText: 'Nominal cicilan',
                   hintText: 'Contoh: 120000',
@@ -182,13 +180,17 @@ class _DebtListPageState extends State<DebtListPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
+              onPressed: () {
+                FocusScope.of(dialogContext).unfocus();
+                Navigator.of(dialogContext).pop();
+              },
               child: const Text('Batal'),
             ),
             FilledButton(
               onPressed: () {
+                FocusScope.of(dialogContext).unfocus();
                 final parsed = double.tryParse(
-                  controller.text.trim().replaceAll(',', '.'),
+                  draftAmount.trim().replaceAll(',', '.'),
                 );
                 if (parsed == null || parsed <= 0) {
                   return;
@@ -201,8 +203,6 @@ class _DebtListPageState extends State<DebtListPage> {
         );
       },
     );
-
-    controller.dispose();
 
     if (amount == null) {
       return;
@@ -333,7 +333,7 @@ class _DebtListPageState extends State<DebtListPage> {
     final nextSort = _sortFromName(uri.queryParameters['sort']);
 
     final shouldUpdate =
-        _searchController.text != nextSearch ||
+        _searchInput != nextSearch ||
         _selectedPlatform != nextPlatform ||
         _selectedFilter != nextFilter ||
         _selectedSort != nextSort;
@@ -343,12 +343,8 @@ class _DebtListPageState extends State<DebtListPage> {
     }
 
     _isSyncingFromRoute = true;
-    _searchController.value = _searchController.value.copyWith(
-      text: nextSearch,
-      selection: TextSelection.collapsed(offset: nextSearch.length),
-      composing: TextRange.empty,
-    );
     setState(() {
+      _searchInput = nextSearch;
       _selectedPlatform = nextPlatform;
       _selectedFilter = nextFilter;
       _selectedSort = nextSort;
@@ -358,7 +354,7 @@ class _DebtListPageState extends State<DebtListPage> {
 
   Map<String, String> _currentQueryParameters() {
     final query = <String, String>{};
-    final search = _searchController.text.trim();
+    final search = _searchInput.trim();
 
     if (search.isNotEmpty) {
       query['q'] = search;
@@ -446,21 +442,23 @@ class _DebtListPageState extends State<DebtListPage> {
   }
 
   void _clearSearch() {
-    if (_searchController.text.isEmpty) {
+    if (_searchInput.isEmpty) {
       return;
     }
 
     _searchDebounce?.cancel();
-    _searchController.clear();
+    setState(() {
+      _searchInput = '';
+    });
     _pushFiltersToRoute();
   }
 
   void _resetAdvancedFilters() {
     _searchDebounce?.cancel();
     _isSyncingFromRoute = true;
-    _searchController.clear();
     _isSyncingFromRoute = false;
     setState(() {
+      _searchInput = '';
       _selectedPlatform = null;
       _selectedSort = _DebtSort.dueDateAsc;
       _selectedFilter = _DebtFilter.all;
@@ -499,7 +497,7 @@ class _DebtListPageState extends State<DebtListPage> {
         final plans = _buildPlans(widget.controller.debts);
         final platformOptions = _platformOptions(plans);
         final filteredPlans = _filterPlans(plans);
-        final hasSearch = _searchController.text.trim().isNotEmpty;
+        final hasSearch = _searchInput.trim().isNotEmpty;
         final hasAdvancedFilters =
             _selectedPlatform != null ||
             _selectedSort != _DebtSort.dueDateAsc ||
@@ -597,8 +595,9 @@ class _DebtListPageState extends State<DebtListPage> {
                                         style: textTheme.titleMedium,
                                       ),
                                       const SizedBox(height: 12),
-                                      TextField(
-                                        controller: _searchController,
+                                      TextFormField(
+                                        key: ValueKey('search_${_searchInput}'),
+                                        initialValue: _searchInput,
                                         decoration: InputDecoration(
                                           hintText:
                                               'Cari nama tagihan, platform, atau catatan',
@@ -607,14 +606,14 @@ class _DebtListPageState extends State<DebtListPage> {
                                           ),
                                           suffixIcon: hasSearch
                                               ? IconButton(
-                                                  onPressed:
-                                                      _searchController.clear,
+                                                  onPressed: _clearSearch,
                                                   icon: const Icon(
                                                     Icons.close_rounded,
                                                   ),
                                                 )
                                               : null,
                                         ),
+                                        onChanged: _handleSearchChanged,
                                       ),
                                       const SizedBox(height: 14),
                                       Row(
@@ -814,7 +813,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                 sliver: SliverToBoxAdapter(
                                   child: _FilteredEmptyState(
                                     key: ValueKey(
-                                      'empty_${_selectedFilter.name}_${_searchController.text}',
+                                      'empty_${_selectedFilter.name}_${_searchInput}',
                                     ),
                                     hasSearch: hasSearch,
                                     onClearSearch: _clearSearch,
