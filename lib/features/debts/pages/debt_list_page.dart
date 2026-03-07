@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
+import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 import 'package:remindskuyy/features/navigation/pages/main_navigation_page.dart';
@@ -658,6 +659,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                   8,
                                 ),
                                 child: _StickyFilterBar(
+                                  controller: widget.controller,
                                   selectedFilter: _selectedFilter,
                                   selectedPlatform: _selectedPlatform,
                                   resultCount: filteredPlans.length,
@@ -749,6 +751,7 @@ class _DebtListPageState extends State<DebtListPage> {
                                     return _AnimatedPlanCard(
                                       index: index,
                                       child: _DebtPlanCard(
+                                        controller: widget.controller,
                                         plan: plan,
                                         onEditInstallment: (item) =>
                                             _openForm(context, item: item),
@@ -952,6 +955,7 @@ class _SummaryItem extends StatelessWidget {
 
 class _DebtPlanCard extends StatelessWidget {
   const _DebtPlanCard({
+    required this.controller,
     required this.plan,
     required this.onEditInstallment,
     required this.onDeleteInstallment,
@@ -959,6 +963,7 @@ class _DebtPlanCard extends StatelessWidget {
     required this.onTogglePaid,
   });
 
+  final DebtController controller;
   final _GroupedDebtPlan plan;
   final ValueChanged<DebtItem> onEditInstallment;
   final ValueChanged<DebtItem> onDeleteInstallment;
@@ -977,6 +982,7 @@ class _DebtPlanCard extends StatelessWidget {
       first.platform,
       '${first.debtorName} ${first.note ?? ''}',
     );
+    final platformRate = controller.getPlatformRate(displayPlatform);
     final allPaid = paidCount == plan.installments.length;
     final isOverdue = !allPaid && plan.nextDueDate.isBefore(DateTime.now());
     final statusColor = allPaid
@@ -1035,6 +1041,7 @@ class _DebtPlanCard extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     _Pill(text: displayPlatform),
+                    PlatformRateBadge(rate: platformRate, compact: true),
                     _Pill(text: '${first.tenorMonths} bulan'),
                     _Pill(text: formatRupiah(first.monthlyCost)),
                     _Pill(
@@ -1294,6 +1301,7 @@ class _StickyFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
 
 class _StickyFilterBar extends StatelessWidget {
   const _StickyFilterBar({
+    required this.controller,
     required this.selectedFilter,
     required this.selectedPlatform,
     required this.resultCount,
@@ -1302,6 +1310,7 @@ class _StickyFilterBar extends StatelessWidget {
     required this.onReset,
   });
 
+  final DebtController controller;
   final _DebtFilter selectedFilter;
   final String? selectedPlatform;
   final int resultCount;
@@ -1361,9 +1370,10 @@ class _StickyFilterBar extends StatelessWidget {
                   if (selectedPlatform != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: Chip(
-                        avatar: const Icon(Icons.storefront_outlined, size: 16),
-                        label: Text(selectedPlatform!),
+                      child: PlatformRateBadge(
+                        rate: controller.getPlatformRate(selectedPlatform!),
+                        platform: selectedPlatform,
+                        showPlatformName: true,
                       ),
                     ),
                 ],

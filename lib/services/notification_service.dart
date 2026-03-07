@@ -80,7 +80,7 @@ class NotificationService {
     await _plugin.zonedSchedule(
       _notificationId(item.id),
       'Reminder hutang: ${item.debtorName}',
-      'Jatuh tempo ${_dateLabel(item.dueDate)} • Rp ${item.amount.toStringAsFixed(0)}',
+      'Jatuh tempo ${_dateLabel(item.dueDate)} • Rp ${item.monthlyCost.toStringAsFixed(0)}',
       tz.TZDateTime.from(scheduledAt, tz.local),
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

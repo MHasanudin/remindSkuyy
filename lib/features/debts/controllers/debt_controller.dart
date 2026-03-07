@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:remindskuyy/core/constants/platform_catalog.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/data/repositories/debt_repository.dart';
 import 'package:remindskuyy/services/notification_service.dart';
@@ -18,12 +19,14 @@ class DebtController extends ChangeNotifier {
   bool _dailySummaryEnabled = false;
   bool _weeklySummaryEnabled = false;
   DateTime? _lastBackupAt;
+  Map<String, double> _platformRates = PlatformCatalog.defaultRates();
 
   bool get isLoading => _isLoading;
   List<DebtItem> get debts => List.unmodifiable(_debts);
   bool get dailySummaryEnabled => _dailySummaryEnabled;
   bool get weeklySummaryEnabled => _weeklySummaryEnabled;
   DateTime? get lastBackupAt => _lastBackupAt;
+  Map<String, double> get platformRates => Map.unmodifiable(_platformRates);
 
   DebtItem? findDebtById(String id) {
     for (final debt in _debts) {
@@ -35,6 +38,10 @@ class DebtController extends ChangeNotifier {
   }
 
   int get unpaidCount => _debts.where((item) => !item.isPaid).length;
+
+  double getPlatformRate(String platform) {
+    return _platformRates[platform] ?? 0;
+  }
 
   int get dueSoonCount {
     final now = DateTime.now();
@@ -56,6 +63,7 @@ class DebtController extends ChangeNotifier {
     _dailySummaryEnabled = await _notificationService.isDailySummaryEnabled();
     _weeklySummaryEnabled = await _notificationService.isWeeklySummaryEnabled();
     _lastBackupAt = await _repository.getLastBackupAt();
+    _platformRates = await _repository.getPlatformRates();
     _sortDebts();
 
     _isLoading = false;
@@ -78,7 +86,7 @@ class DebtController extends ChangeNotifier {
         createdAt: now,
         installmentNumber: installment,
         dueDate: dueDate,
-        amount: draft.monthlyCost,
+        amount: draft.amount,
       );
     });
 
@@ -179,6 +187,14 @@ class DebtController extends ChangeNotifier {
     _weeklySummaryEnabled = enabled;
     notifyListeners();
     await _notificationService.setWeeklySummaryEnabled(enabled, _debts);
+  }
+
+  Future<void> setPlatformRates(Map<String, double> rates) async {
+    _platformRates = PlatformCatalog.normalizeRates(
+      rates,
+    ).map((key, value) => MapEntry(key, value.clamp(0, 100).toDouble()));
+    notifyListeners();
+    await _repository.savePlatformRates(_platformRates);
   }
 
   void _sortDebts() {

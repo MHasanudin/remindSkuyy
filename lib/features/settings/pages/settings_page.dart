@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/constants/platform_catalog.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 
@@ -24,6 +25,26 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _isBusy = false;
+  late final Map<String, TextEditingController> _platformRateControllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _platformRateControllers = {
+      for (final platform in PlatformCatalog.supportedPlatforms)
+        platform: TextEditingController(
+          text: _formatRate(widget.controller.getPlatformRate(platform)),
+        ),
+    };
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _platformRateControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> _exportJson() async {
     setState(() => _isBusy = true);
@@ -92,6 +113,39 @@ class _SettingsPageState extends State<SettingsPage> {
             ? 'Backup lokal berhasil dipulihkan.'
             : 'Belum ada backup lokal.',
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  Future<void> _savePlatformRates() async {
+    final nextRates = <String, double>{};
+    for (final entry in _platformRateControllers.entries) {
+      final raw = entry.value.text.trim().replaceAll(',', '.');
+      if (raw.isEmpty) {
+        nextRates[entry.key] = 0;
+        continue;
+      }
+
+      final parsed = double.tryParse(raw);
+      if (parsed == null || parsed < 0 || parsed > 100) {
+        _showMessage('Persentase ${entry.key} harus antara 0 sampai 100.');
+        return;
+      }
+      nextRates[entry.key] = parsed;
+    }
+
+    setState(() => _isBusy = true);
+    try {
+      await widget.controller.setPlatformRates(nextRates);
+      for (final entry in _platformRateControllers.entries) {
+        entry.value.text = _formatRate(
+          widget.controller.getPlatformRate(entry.key),
+        );
+      }
+      _showMessage('Persentase platform berhasil disimpan.');
     } finally {
       if (mounted) {
         setState(() => _isBusy = false);
@@ -256,6 +310,69 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                 ],
                               ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Biaya platform (%)',
+                              style: textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Atur persentase biaya untuk tiap platform. Saat membuat pinjaman baru, total cicilan akan otomatis ditambahkan sesuai persentase ini.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Column(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i <
+                                        PlatformCatalog
+                                            .supportedPlatforms
+                                            .length;
+                                    i++
+                                  ) ...[
+                                    _PlatformRateField(
+                                      platform:
+                                          PlatformCatalog.supportedPlatforms[i],
+                                      controller:
+                                          _platformRateControllers[PlatformCatalog
+                                              .supportedPlatforms[i]]!,
+                                      enabled: !_isBusy,
+                                    ),
+                                    if (i !=
+                                        PlatformCatalog
+                                                .supportedPlatforms
+                                                .length -
+                                            1)
+                                      const SizedBox(height: 12),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: _isBusy ? null : _savePlatformRates,
+                              icon: const Icon(Icons.percent_rounded),
+                              label: const Text('Simpan persentase'),
                             ),
                           ],
                         ),
@@ -526,6 +643,110 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
+class _PlatformRateField extends StatelessWidget {
+  const _PlatformRateField({
+    required this.platform,
+    required this.controller,
+    required this.enabled,
+  });
+
+  final String platform;
+  final TextEditingController controller;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: enabled ? colorScheme.surface : colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(platform, style: textTheme.titleSmall),
+                const SizedBox(height: 4),
+                Text(
+                  'Dipakai otomatis saat hitung total cicilan platform ini.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          SizedBox(
+            width: 116,
+            child: TextField(
+              controller: controller,
+              enabled: enabled,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textAlign: TextAlign.right,
+              style: textTheme.titleSmall?.copyWith(
+                color: enabled
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+              decoration: InputDecoration(
+                hintText: '0',
+                suffixText: '%',
+                isDense: true,
+                filled: true,
+                fillColor: enabled
+                    ? colorScheme.surfaceContainerLowest
+                    : colorScheme.surfaceContainerHigh,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                hintStyle: textTheme.bodyLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+                ),
+                suffixStyle: textTheme.titleSmall?.copyWith(
+                  color: enabled
+                      ? colorScheme.onSurface
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w800,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(
+                    color: colorScheme.primary,
+                    width: 1.5,
+                  ),
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BrandTone extends StatelessWidget {
   const _BrandTone({
     required this.label,
@@ -568,4 +789,11 @@ IconData _themeModeIcon(ThemeMode mode) {
     ThemeMode.dark => Icons.dark_mode_outlined,
     ThemeMode.system => Icons.devices_outlined,
   };
+}
+
+String _formatRate(double value) {
+  if (value % 1 == 0) {
+    return value.toStringAsFixed(0);
+  }
+  return value.toStringAsFixed(1);
 }

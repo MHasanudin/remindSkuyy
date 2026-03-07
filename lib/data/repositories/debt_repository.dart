@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:remindskuyy/core/constants/platform_catalog.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,7 @@ class DebtRepository {
   static const _storageKey = 'debt_items_v1';
   static const _backupKey = 'debt_items_backup_v1';
   static const _backupAtKey = 'debt_items_backup_at_v1';
+  static const _platformRatesKey = 'platform_rates_v1';
 
   Future<List<DebtItem>> getAll() async {
     final prefs = await SharedPreferences.getInstance();
@@ -76,5 +78,33 @@ class DebtRepository {
         .toList();
     await saveAll(items);
     return items;
+  }
+
+  Future<Map<String, double>> getPlatformRates() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_platformRatesKey);
+    if (raw == null || raw.isEmpty) {
+      return PlatformCatalog.defaultRates();
+    }
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      return PlatformCatalog.defaultRates();
+    }
+
+    final parsed = <String, double>{
+      for (final entry in decoded.entries)
+        entry.key: (entry.value as num).toDouble(),
+    };
+
+    return PlatformCatalog.normalizeRates(parsed);
+  }
+
+  Future<void> savePlatformRates(Map<String, double> rates) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _platformRatesKey,
+      jsonEncode(PlatformCatalog.normalizeRates(rates)),
+    );
   }
 }

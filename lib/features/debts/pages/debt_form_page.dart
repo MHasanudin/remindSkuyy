@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:remindskuyy/core/constants/platform_catalog.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
+import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 
@@ -16,15 +18,8 @@ class DebtFormPage extends StatefulWidget {
 }
 
 class _DebtFormPageState extends State<DebtFormPage> {
-  static const List<String> _platformOptions = [
-    'Shopee PayLater',
-    'Shopee Pinjam',
-    'GoPay Later',
-    'GoPay Pinjam',
-    'Kredivo',
-    'Akulaku',
-    'Lainnya',
-  ];
+  static const List<String> _platformOptions =
+      PlatformCatalog.supportedPlatforms;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _debtorController;
@@ -38,6 +33,56 @@ class _DebtFormPageState extends State<DebtFormPage> {
 
   bool get _isEdit => widget.initial != null;
 
+  TextStyle? _fieldTextStyle(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Theme.of(context).textTheme.bodyLarge?.copyWith(
+      color: colorScheme.onSurface,
+      fontWeight: FontWeight.w600,
+    );
+  }
+
+  InputDecoration _fieldDecoration(
+    BuildContext context, {
+    required String labelText,
+    String? hintText,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      filled: true,
+      fillColor: colorScheme.surfaceContainerLowest,
+      labelStyle: textTheme.bodyMedium?.copyWith(
+        color: colorScheme.onSurfaceVariant,
+      ),
+      floatingLabelStyle: textTheme.bodyMedium?.copyWith(
+        color: colorScheme.primary,
+        fontWeight: FontWeight.w700,
+      ),
+      hintStyle: textTheme.bodyMedium?.copyWith(
+        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -47,7 +92,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
     _monthlyCostController = TextEditingController(
       text: widget.initial == null
           ? ''
-          : widget.initial!.monthlyCost.toStringAsFixed(0),
+          : widget.initial!.amount.toStringAsFixed(0),
     );
     _tenorController = TextEditingController(
       text: widget.initial == null ? '1' : '${widget.initial!.tenorMonths}',
@@ -94,12 +139,12 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
-    final monthlyCost = double.tryParse(
+    final principalAmount = double.tryParse(
       _monthlyCostController.text.replaceAll(',', '.'),
     );
-    if (monthlyCost == null || monthlyCost <= 0) {
+    if (principalAmount == null || principalAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Biaya per bulan tidak valid.')),
+        const SnackBar(content: Text('Nominal pinjaman tidak valid.')),
       );
       return;
     }
@@ -112,11 +157,15 @@ class _DebtFormPageState extends State<DebtFormPage> {
       return;
     }
 
+    final platformRate = widget.controller.getPlatformRate(_platform!);
+    final feeAmount = principalAmount * (platformRate / 100);
+    final monthlyCost = (principalAmount + feeAmount) / tenor;
+
     final result = DebtItem(
       id: widget.initial?.id ?? '',
       platform: _platform!,
       debtorName: _debtorController.text.trim(),
-      amount: monthlyCost,
+      amount: principalAmount,
       loanDate: _loanDate!,
       tenorMonths: tenor,
       installmentNumber: widget.initial?.installmentNumber ?? 1,
@@ -172,6 +221,23 @@ class _DebtFormPageState extends State<DebtFormPage> {
     final loanDateText = _loanDate == null
         ? 'Pilih tanggal pinjam'
         : formatDate(_loanDate!);
+    final principalAmount = double.tryParse(
+      _monthlyCostController.text.replaceAll(',', '.'),
+    );
+    final tenor = int.tryParse(_tenorController.text);
+    final platformRate = widget.controller.getPlatformRate(
+      _platform ?? _platformOptions.first,
+    );
+    final feeAmount = principalAmount == null
+        ? null
+        : principalAmount * (platformRate / 100);
+    final totalRepayment = principalAmount == null || feeAmount == null
+        ? null
+        : principalAmount + feeAmount;
+    final estimatedMonthlyInstallment =
+        totalRepayment == null || tenor == null || tenor <= 0
+        ? null
+        : totalRepayment / tenor;
 
     return Scaffold(
       body: SafeArea(
@@ -263,7 +329,7 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   ),
                                   label: Text(
                                     _monthlyCostController.text.trim().isEmpty
-                                        ? 'Nominal per bulan'
+                                        ? 'Nominal pinjaman'
                                         : formatRupiah(
                                             double.tryParse(
                                                   _monthlyCostController.text
@@ -272,6 +338,11 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                                 0,
                                           ),
                                   ),
+                                ),
+                                PlatformRateBadge(
+                                  rate: platformRate,
+                                  platform: _platform,
+                                  showPlatformName: true,
                                 ),
                               ],
                             ),
@@ -297,10 +368,10 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 initialValue: _platform,
                                 dropdownColor: colorScheme.surface,
                                 iconEnabledColor: colorScheme.onSurfaceVariant,
-                                style: Theme.of(context).textTheme.bodyLarge
-                                    ?.copyWith(color: colorScheme.onSurface),
+                                style: _fieldTextStyle(context),
                                 borderRadius: BorderRadius.circular(20),
-                                decoration: const InputDecoration(
+                                decoration: _fieldDecoration(
+                                  context,
                                   labelText: 'Platform',
                                 ),
                                 items: _platformOptions
@@ -335,7 +406,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                               TextFormField(
                                 controller: _debtorController,
                                 textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
+                                style: _fieldTextStyle(context),
+                                decoration: _fieldDecoration(
+                                  context,
                                   labelText: 'Nama/keterangan tagihan',
                                   hintText: 'Contoh: Cicilan Laptop',
                                 ),
@@ -369,13 +442,15 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 controller: _monthlyCostController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'Biaya per bulan',
-                                  hintText: 'Contoh: 350000',
+                                style: _fieldTextStyle(context),
+                                decoration: _fieldDecoration(
+                                  context,
+                                  labelText: 'Nominal pinjaman',
+                                  hintText: 'Contoh: 1000000',
                                 ),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
-                                    return 'Biaya per bulan wajib diisi';
+                                    return 'Nominal pinjaman wajib diisi';
                                   }
                                   return null;
                                 },
@@ -386,7 +461,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 controller: _tenorController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
+                                style: _fieldTextStyle(context),
+                                decoration: _fieldDecoration(
+                                  context,
                                   labelText: 'Tenor (bulan)',
                                   hintText: 'Contoh: 6',
                                 ),
@@ -400,6 +477,40 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                   }
                                   return null;
                                 },
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Simulasi cicilan otomatis',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      estimatedMonthlyInstallment == null
+                                          ? 'Masukkan nominal pinjaman dan tenor untuk melihat hasil cicilan + persentase platform.'
+                                          : 'Nominal ${formatRupiah(principalAmount ?? 0)} + biaya ${platformRate.toStringAsFixed(platformRate % 1 == 0 ? 0 : 1)}% (${formatRupiah(feeAmount ?? 0)}) = total ${formatRupiah(totalRepayment ?? 0)}. Estimasi cicilan per bulan ${formatRupiah(estimatedMonthlyInstallment)}.',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
@@ -433,7 +544,9 @@ class _DebtFormPageState extends State<DebtFormPage> {
                                 controller: _noteController,
                                 minLines: 2,
                                 maxLines: 4,
-                                decoration: const InputDecoration(
+                                style: _fieldTextStyle(context),
+                                decoration: _fieldDecoration(
+                                  context,
                                   labelText: 'Catatan (opsional)',
                                   hintText: 'Contoh: Setiap tanggal 10',
                                 ),

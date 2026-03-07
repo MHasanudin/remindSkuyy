@@ -1,0 +1,32 @@
+class PlatformCatalog {
+  static const List<String> supportedPlatforms = [
+    'Shopee PayLater',
+    'Shopee Pinjam',
+    'GoPay Later',
+    'GoPay Pinjam',
+    'Kredivo',
+    'Akulaku',
+    'Lainnya',
+  ];
+
+  static Map<String, double> defaultRates() {
+    return {for (final platform in supportedPlatforms) platform: 0};
+  }
+
+  static Map<String, double> normalizeRates(Map<String, double> rates) {
+    final normalized = defaultRates();
+    for (final entry in rates.entries) {
+      if (normalized.containsKey(entry.key)) {
+        normalized[entry.key] = entry.value;
+      }
+    }
+    return normalized;
+  }
+
+  static String formatRate(double rate) {
+    final normalized = rate % 1 == 0
+        ? rate.toStringAsFixed(0)
+        : rate.toStringAsFixed(1);
+    return '$normalized%';
+  }
+}

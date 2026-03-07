@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remindskuyy/core/routing/app_router.dart';
 import 'package:remindskuyy/core/utils/formatters.dart';
+import 'package:remindskuyy/core/widgets/platform_rate_badge.dart';
 import 'package:remindskuyy/data/models/debt_item.dart';
 import 'package:remindskuyy/features/debts/controllers/debt_controller.dart';
 
@@ -34,7 +35,7 @@ class HomePage extends StatelessWidget {
             .where((item) => !item.isPaid)
             .fold<double>(0, (sum, item) => sum + item.monthlyCost);
         final completionRate = totalData == 0 ? 0.0 : paidCount / totalData;
-        final platformBreakdown = _buildPlatformBreakdown(debts);
+        final platformBreakdown = _buildPlatformBreakdown(debts, controller);
         final monthlyTrend = _buildMonthlyTrend(debts);
         final upcomingItems = debts
             .where((item) => !item.isPaid)
@@ -98,7 +99,10 @@ class HomePage extends StatelessWidget {
             context: context,
             showDragHandle: true,
             builder: (sheetContext) {
-              return _UpcomingQuickActionSheet(item: item);
+              return _UpcomingQuickActionSheet(
+                item: item,
+                platformRate: controller.getPlatformRate(item.platform),
+              );
             },
           );
 
@@ -384,6 +388,9 @@ class HomePage extends StatelessWidget {
                               ),
                           child: _UpcomingCard(
                             item: entry.value,
+                            platformRate: controller.getPlatformRate(
+                              entry.value.platform,
+                            ),
                             onTap: () => context.goEditDebt(entry.value.id),
                             onLongPress: () => openUpcomingActions(entry.value),
                           ),
@@ -603,9 +610,15 @@ class _InsightCard extends StatelessWidget {
 }
 
 class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard({required this.item, this.onTap, this.onLongPress});
+  const _UpcomingCard({
+    required this.item,
+    required this.platformRate,
+    this.onTap,
+    this.onLongPress,
+  });
 
   final DebtItem item;
+  final double platformRate;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -658,6 +671,12 @@ class _UpcomingCard extends StatelessWidget {
                           alpha: 0.92,
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    PlatformRateBadge(
+                      rate: platformRate,
+                      platform: item.platform,
+                      showPlatformName: true,
                     ),
                     if (onTap != null) ...[
                       const SizedBox(height: 8),
@@ -771,9 +790,13 @@ class _DashboardSwipeActionBackground extends StatelessWidget {
 enum _UpcomingSheetAction { edit, markPaid, delete }
 
 class _UpcomingQuickActionSheet extends StatelessWidget {
-  const _UpcomingQuickActionSheet({required this.item});
+  const _UpcomingQuickActionSheet({
+    required this.item,
+    required this.platformRate,
+  });
 
   final DebtItem item;
+  final double platformRate;
 
   @override
   Widget build(BuildContext context) {
@@ -839,6 +862,12 @@ class _UpcomingQuickActionSheet extends StatelessWidget {
                               alpha: 0.92,
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        PlatformRateBadge(
+                          rate: platformRate,
+                          platform: item.platform,
+                          showPlatformName: true,
                         ),
                       ],
                     ),
@@ -1350,9 +1379,16 @@ class _PlatformBar extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                item.label,
-                style: Theme.of(context).textTheme.titleSmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.label,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  PlatformRateBadge(rate: item.rate, compact: true),
+                ],
               ),
             ),
             Text(
@@ -1385,7 +1421,10 @@ class _PlatformBar extends StatelessWidget {
   }
 }
 
-List<_PlatformInsight> _buildPlatformBreakdown(List<DebtItem> debts) {
+List<_PlatformInsight> _buildPlatformBreakdown(
+  List<DebtItem> debts,
+  DebtController controller,
+) {
   final activeDebts = debts.where((item) => !item.isPaid).toList();
   if (activeDebts.isEmpty) {
     return const [];
@@ -1413,6 +1452,7 @@ List<_PlatformInsight> _buildPlatformBreakdown(List<DebtItem> debts) {
               label: entry.key,
               amount: entry.value,
               share: total == 0 ? 0 : entry.value / total,
+              rate: controller.getPlatformRate(entry.key),
             ),
           )
           .toList()
@@ -1451,11 +1491,13 @@ class _PlatformInsight {
     required this.label,
     required this.amount,
     required this.share,
+    required this.rate,
   });
 
   final String label;
   final double amount;
   final double share;
+  final double rate;
 }
 
 List<_MonthlyTrendPoint> _buildMonthlyTrend(List<DebtItem> debts) {
